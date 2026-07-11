@@ -7,3 +7,5 @@ __pycache__/
 .bash_logout
 .profile
 .cache/
+.git-credentials
+.gitconfig
