@@ -1,0 +1,262 @@
+"""Archipelago room watcher.
+
+Connects to an AP server as a TextOnly observer on one slot, which receives
+PrintJSON messages for the entire multiworld. Detects Goal/Release events and
+collects the burst of released ItemSend messages for any slot.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import ssl
+import uuid
+from typing import Awaitable, Callable
+
+import websockets
+
+from . import render
+
+log = logging.getLogger("ap_client")
+
+DATAPACKAGE_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "datapackage")
+CLIENT_VERSION = tuple(int(x) for x in os.environ.get("AP_VERSION", "0.6.3").split("."))
+RELEASE_QUIET_SECS = 3.0    # flush a release after this long with no new items
+GOAL_WAIT_SECS = 90.0       # goal without release -> post text-only after this
+
+# Event callback signature: (kind, payload dict)
+#   kind = "status"    payload: {"message": str}
+#   kind = "completed" payload: {"slot_name", "count", "image": bytes|None, "goaled": bool}
+EventCB = Callable[[str, dict], Awaitable[None]]
+
+
+class APWatcher:
+    def __init__(self, host: str, port: int, slot: str, password: str | None, on_event: EventCB):
+        self.host, self.port, self.slot, self.password = host, port, slot, password
+        self.on_event = on_event
+        self.ws = None
+        self.players: dict[int, str] = {}            # slot number -> alias/name
+        self.slot_games: dict[int, str] = {}         # slot number -> game name
+        self.item_names: dict[str, dict[int, str]] = {}      # game -> id -> name
+        self.location_names: dict[str, dict[int, str]] = {}  # game -> id -> name
+        self.goaled: set[int] = set()
+        self.announced: set[int] = set()
+        self._pending: dict[int, list] = {}           # slot -> list of segment-lines
+        self._flush_tasks: dict[int, asyncio.Task] = {}
+        self._goal_tasks: dict[int, asyncio.Task] = {}
+        self._stop = False
+        self._connect_announced = False
+        self._checksums: dict[str, str] = {}
+
+    # ---------------- connection loop ----------------
+
+    async def run(self):
+        backoff = 5
+        while not self._stop:
+            try:
+                await self._connect_once()
+                backoff = 5
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                log.warning("connection lost (%s:%s): %s", self.host, self.port, e)
+            if self._stop:
+                break
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, 300)
+
+    def stop(self):
+        self._stop = True
+        if self.ws is not None:
+            asyncio.ensure_future(self.ws.close())
+
+    async def _connect_once(self):
+        last_err = None
+        for scheme in ("wss", "ws"):
+            try:
+                self.ws = await websockets.connect(
+                    f"{scheme}://{self.host}:{self.port}",
+                    max_size=64 * 1024 * 1024, ping_interval=20, ping_timeout=20,
+                    ssl=ssl.create_default_context() if scheme == "wss" else None,
+                )
+                break
+            except Exception as e:
+                last_err = e
+                self.ws = None
+        if self.ws is None:
+            raise ConnectionError(f"could not connect: {last_err}")
+        try:
+            async for raw in self.ws:
+                for pkt in json.loads(raw):
+                    await self._handle(pkt)
+        finally:
+            ws, self.ws = self.ws, None
+            await ws.close()
+
+    async def _send(self, *pkts: dict):
+        if self.ws is not None:
+            await self.ws.send(json.dumps(list(pkts)))
+
+    # ---------------- packet handling ----------------
+
+    async def _handle(self, pkt: dict):
+        cmd = pkt.get("cmd")
+        if cmd == "RoomInfo":
+            await self._on_room_info(pkt)
+        elif cmd == "DataPackage":
+            self._store_datapackage(pkt["data"]["games"])
+            await self._send_connect()
+        elif cmd == "Connected":
+            for p in pkt.get("players", []):
+                self.players[p["slot"]] = p.get("alias") or p.get("name")
+            for slot_str, info in pkt.get("slot_info", {}).items():
+                self.slot_games[int(slot_str)] = info.get("game", "")
+            if not self._connect_announced:
+                self._connect_announced = True
+                await self.on_event("status", {"message": f"Connected to {self.host}:{self.port} as {self.slot} — watching all slots <a:ravecat:1456792211021893746>"})
+        elif cmd == "ConnectionRefused":
+            errs = ", ".join(pkt.get("errors", ["unknown"]))
+            await self.on_event("status", {"message": f"Connection refused: {errs}"})
+            self._stop = True
+        elif cmd == "RoomUpdate":
+            for p in pkt.get("players", []):
+                self.players[p["slot"]] = p.get("alias") or p.get("name")
+        elif cmd == "PrintJSON":
+            await self._on_print_json(pkt)
+
+    async def _on_room_info(self, pkt: dict):
+        self._checksums = pkt.get("datapackage_checksums", {})
+        missing = [g for g, c in self._checksums.items() if not self._load_cached(g, c)]
+        if missing:
+            await self._send({"cmd": "GetDataPackage", "games": missing})
+        else:
+            await self._send_connect()
+
+    async def _send_connect(self):
+        await self._send({
+            "cmd": "Connect", "game": "", "name": self.slot,
+            "password": self.password, "uuid": uuid.uuid4().hex,
+            "version": {"class": "Version", "major": CLIENT_VERSION[0],
+                        "minor": CLIENT_VERSION[1], "build": CLIENT_VERSION[2]},
+            "items_handling": 0, "tags": ["TextOnly"], "slot_data": False,
+        })
+
+    # ---------------- datapackage ----------------
+
+    def _cache_path(self, checksum: str) -> str:
+        return os.path.join(DATAPACKAGE_DIR, f"{checksum}.json")
+
+    def _load_cached(self, game: str, checksum: str) -> bool:
+        try:
+            with open(self._cache_path(checksum)) as f:
+                self._ingest_game(game, json.load(f))
+            return True
+        except (OSError, json.JSONDecodeError):
+            return False
+
+    def _store_datapackage(self, games: dict):
+        os.makedirs(DATAPACKAGE_DIR, exist_ok=True)
+        for game, data in games.items():
+            self._ingest_game(game, data)
+            checksum = data.get("checksum") or self._checksums.get(game)
+            if checksum:
+                try:
+                    with open(self._cache_path(checksum), "w") as f:
+                        json.dump(data, f)
+                except OSError:
+                    pass
+
+    def _ingest_game(self, game: str, data: dict):
+        self.item_names[game] = {v: k for k, v in data.get("item_name_to_id", {}).items()}
+        self.location_names[game] = {v: k for k, v in data.get("location_name_to_id", {}).items()}
+
+    # ---------------- PrintJSON / release detection ----------------
+
+    async def _on_print_json(self, pkt: dict):
+        ptype = pkt.get("type", "")
+        if ptype == "Goal":
+            slot = pkt["slot"]
+            self.goaled.add(slot)
+            if slot not in self._goal_tasks and slot not in self.announced:
+                self._goal_tasks[slot] = asyncio.create_task(self._goal_timeout(slot))
+        elif ptype in ("Release", "Collect") and ptype == "Release":
+            slot = pkt["slot"]
+            self._pending.setdefault(slot, [])
+            self._restart_flush(slot)
+        elif ptype == "ItemSend":
+            sender = pkt.get("item", {}).get("player")
+            if sender in self._pending:
+                self._pending[sender].append(self._parts_to_segments(pkt.get("data", []), sender))
+                self._restart_flush(sender)
+
+    def _restart_flush(self, slot: int):
+        t = self._flush_tasks.get(slot)
+        if t:
+            t.cancel()
+        self._flush_tasks[slot] = asyncio.create_task(self._flush_after_quiet(slot))
+
+    async def _flush_after_quiet(self, slot: int):
+        await asyncio.sleep(RELEASE_QUIET_SECS)
+        lines = self._pending.pop(slot, [])
+        self._flush_tasks.pop(slot, None)
+        gt = self._goal_tasks.pop(slot, None)
+        if gt:
+            gt.cancel()
+        await self._announce(slot, lines)
+
+    async def _goal_timeout(self, slot: int):
+        await asyncio.sleep(GOAL_WAIT_SECS)
+        self._goal_tasks.pop(slot, None)
+        if slot not in self._pending:
+            await self._announce(slot, [])
+
+    async def _announce(self, slot: int, lines: list):
+        if slot in self.announced:
+            return
+        self.announced.add(slot)
+        name = self.players.get(slot, f"Slot {slot}")
+        goaled = slot in self.goaled
+        image = None
+        if lines:
+            title = f"{name} completed! — released {len(lines)} checks" if goaled \
+                else f"{name} released {len(lines)} checks"
+            image = render.render_log(title, lines)
+        await self.on_event("completed", {
+            "slot_name": name, "count": len(lines), "image": image, "goaled": goaled,
+        })
+
+    # ---------------- JSONMessagePart -> colored segments ----------------
+
+    def _parts_to_segments(self, parts: list, releasing_slot: int) -> list:
+        segs = []
+        C = render.COLORS
+        for p in parts:
+            t = p.get("type", "text")
+            txt = p.get("text", "")
+            if t == "player_id":
+                slot = int(txt)
+                segs.append((self.players.get(slot, txt),
+                             C["goal_player"] if slot == releasing_slot else C["player"]))
+            elif t == "player_name":
+                segs.append((txt, C["player"]))
+            elif t in ("item_id", "item_name"):
+                if t == "item_id":
+                    game = self.slot_games.get(p.get("player", 0), "")
+                    txt = self.item_names.get(game, {}).get(int(txt), f"Item {txt}")
+                flags = p.get("flags", 0)
+                color = C["progression"] if flags & 1 else C["trap"] if flags & 4 \
+                    else C["useful"] if flags & 2 else C["filler"]
+                segs.append((txt, color))
+            elif t in ("location_id", "location_name"):
+                if t == "location_id":
+                    game = self.slot_games.get(p.get("player", 0), "")
+                    txt = self.location_names.get(game, {}).get(int(txt), f"Location {txt}")
+                segs.append((txt, C["location"]))
+            elif t == "entrance_name":
+                segs.append((txt, C["entrance"]))
+            elif t == "color":
+                segs.append((txt, render.AP_COLOR_MAP.get(p.get("color", "white"), C["text"])))
+            else:
+                segs.append((txt, C["text"]))
+        return segs

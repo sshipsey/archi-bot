@@ -1,0 +1,16 @@
+[Unit]
+Description=Archipelago completion Discord bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=apbot
+WorkingDirectory=/opt/archipelago-bot
+EnvironmentFile=/opt/archipelago-bot/.env
+ExecStart=/opt/archipelago-bot/venv/bin/python -m bot.main
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
