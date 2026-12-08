@@ -1,0 +1,4 @@
+{"player_checks_done": [{"team": 0, "player": 1, "locations": [187641002]}, {"team": 0, "player": 2, "locations": []}, {"team": 0, "player": 3, "locations": [1, 2, 3]}, {"team": 1, "player": 1, "locations": [999]}],
+ "player_status": [{"team": 0, "player": 1, "status": 0}, {"team": 0, "player": 2, "status": 0}, {"team": 0, "player": 3, "status": 30}],
+ "activity_timers": [{"team": 0, "player": 1, "time": "Tue, 08 Dec 2026 14:02:00 GMT"}, {"team": 0, "player": 2, "time": null}],
+ "aliases": [], "hints": [], "connection_timers": [], "total_checks_done": [], "player_items_received": []}

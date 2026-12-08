@@ -1,0 +1,9 @@
+<div class="checks">
+  <h2>{{ slot.name }} — {{ slot.done }} / {{ slot.total }}</h2>
+  {% if disabled_reason %}<p class="error">{{ disabled_reason }}</p>{% endif %}
+  <ul>
+    {% for check in checks %}
+    {% include "_check_row.html" %}
+    {% endfor %}
+  </ul>
+</div>

@@ -11,13 +11,21 @@ import io
 import json
 import logging
 import os
+from urllib.parse import urlparse
 
 import discord
+import uvicorn
 from discord import app_commands
 
+from .admin import AdminSender
 from .ap_client import APWatcher
+from .config import Config, load_config
+from .room import RoomHandle, select_web_room
+from .tracker import TrackerClient, parse_room_link
+from .web.app import create_app
 
 logging.basicConfig(level=logging.INFO)
+logging.getLogger("httpx").setLevel(logging.WARNING)  # one INFO line per tracker poll
 log = logging.getLogger("bot")
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
@@ -27,7 +35,8 @@ intents = discord.Intents.default()
 client = discord.Client(intents=intents)
 tree = app_commands.CommandTree(client)
 
-watchers: dict[int, tuple[APWatcher, asyncio.Task]] = {}  # channel_id -> (watcher, task)
+conf = load_config()
+rooms: dict[int, RoomHandle] = {}  # channel_id -> handle
 
 
 def load_store() -> dict:
@@ -60,39 +69,73 @@ def make_event_handler(channel_id: int):
     return on_event
 
 
-def start_watcher(channel_id: int, cfg: dict):
-    w = APWatcher(cfg["server"], cfg["port"], cfg["slot"], cfg.get("password"),
-                  make_event_handler(channel_id))
-    watchers[channel_id] = (w, asyncio.create_task(w.run()))
+def parse_watch_target(server: str, port: int | None) -> dict:
+    if port is None or "://" in server:
+        room_id = parse_room_link(server)
+        if room_id is not None:
+            return {"room_id": room_id}
+    if port is None:
+        raise ValueError("Give a port, or an archipelago.gg room link")
+    return {"server": server, "port": port}
+
+
+def start_room(channel_id: int, cfg: dict, conf: Config) -> RoomHandle:
+    on_event = make_event_handler(channel_id)
+    if "room_id" in cfg:
+        tracker = TrackerClient(conf.ap_web_base, cfg["room_id"])
+        host = urlparse(conf.ap_web_base).hostname or "archipelago.gg"
+        # the resolver sets the real port before each connect
+        watcher = APWatcher(host, 0, cfg["slot"], cfg.get("password"), on_event,
+                            port_resolver=tracker.current_port)
+        admin = AdminSender(watcher, tracker, conf.ap_server_password, conf.manual_games)
+        tasks = [asyncio.create_task(watcher.run()), asyncio.create_task(tracker.run())]
+        handle = RoomHandle(channel_id, watcher, tracker, admin, tasks)
+    else:
+        watcher = APWatcher(cfg["server"], cfg["port"], cfg["slot"], cfg.get("password"), on_event)
+        handle = RoomHandle(channel_id, watcher, None, None, [asyncio.create_task(watcher.run())])
+    rooms[channel_id] = handle
+    return handle
+
+
+def stop_room(handle: RoomHandle) -> None:
+    handle.watcher.stop()
+    for task in handle.tasks:
+        task.cancel()
+
+
+def describe(cfg: dict) -> str:
+    return f"room {cfg['room_id']}" if "room_id" in cfg else f"{cfg['server']}:{cfg['port']}"
 
 
 @tree.command(description="Watch an Archipelago room; posts here when any slot completes.")
-@app_commands.describe(server="AP server host, e.g. archipelago.gg", port="Room port",
-                       slot="Any valid slot name in the room (used to log in)",
+@app_commands.describe(server="AP host, or an archipelago.gg room link", slot="Any valid slot name in the room (used to log in)",
+                       port="Room port (not needed with a room link)",
                        password="Room password, if any")
-async def watch(interaction: discord.Interaction, server: str, port: int, slot: str,
-                password: str | None = None):
+async def watch(interaction: discord.Interaction, server: str, slot: str,
+                port: int | None = None, password: str | None = None):
     ch = interaction.channel_id
-    if ch in watchers:
-        watchers[ch][0].stop()
-        watchers[ch][1].cancel()
-    cfg = {"server": server, "port": port, "slot": slot, "password": password}
+    try:
+        target = parse_watch_target(server, port)
+    except ValueError as e:
+        await interaction.response.send_message(str(e))
+        return
+    if ch in rooms:
+        stop_room(rooms.pop(ch))
+    cfg = {**target, "slot": slot, "password": password}
     store = load_store()
     store[str(ch)] = cfg
     save_store(store)
-    start_watcher(ch, cfg)
+    start_room(ch, cfg, conf)
     await interaction.response.send_message(
-        f"Watching `{server}:{port}` (logging in as **{slot}**). "
+        f"Watching `{describe(cfg)}` (logging in as **{slot}**). "
         "I'll post here when anyone completes their game.")
 
 
 @tree.command(description="Stop watching the room bound to this channel.")
 async def unwatch(interaction: discord.Interaction):
     ch = interaction.channel_id
-    if ch in watchers:
-        watchers[ch][0].stop()
-        watchers[ch][1].cancel()
-        del watchers[ch]
+    if ch in rooms:
+        stop_room(rooms.pop(ch))
         store = load_store()
         store.pop(str(ch), None)
         save_store(store)
@@ -104,12 +147,14 @@ async def unwatch(interaction: discord.Interaction):
 @tree.command(description="Show watch status for this channel.")
 async def status(interaction: discord.Interaction):
     ch = interaction.channel_id
-    if ch in watchers:
-        w = watchers[ch][0]
+    if ch in rooms:
+        w = rooms[ch].watcher
         state = "connected" if w.ws is not None else "reconnecting…"
+        saved = load_store().get(str(ch))
+        where = describe(saved) if saved else f"{w.host}:{w.port}"
         done = ", ".join(sorted(w.players.get(s, str(s)) for s in w.announced)) or "none yet"
         await interaction.response.send_message(
-            f"Watching `{w.host}:{w.port}` as **{w.slot}** ({state}). Completed: {done}")
+            f"Watching `{where}` as **{w.slot}** ({state}). Completed: {done}")
     else:
         await interaction.response.send_message("Nothing being watched in this channel.")
 
@@ -120,16 +165,49 @@ async def on_ready():
     log.info("Logged in as %s", client.user)
     for ch_str, cfg in load_store().items():
         ch = int(ch_str)
-        if ch not in watchers:
-            start_watcher(ch, cfg)
-            log.info("Restored watcher for channel %s -> %s:%s", ch, cfg["server"], cfg["port"])
+        if ch not in rooms:
+            start_room(ch, cfg, conf)
+            log.info("Restored watcher for channel %s -> %s", ch, describe(cfg))
 
 
-def run():
+def build_web_server(conf: Config) -> uvicorn.Server:
+    app = create_app(conf, lambda: select_web_room(rooms, conf.web_room_channel))
+    return uvicorn.Server(uvicorn.Config(
+        app, host="127.0.0.1", port=conf.web_port, proxy_headers=True,
+        forwarded_allow_ips="127.0.0.1", log_level="info"))
+
+
+async def amain() -> None:
     token = os.environ.get("DISCORD_TOKEN")
     if not token:
         raise SystemExit("Set DISCORD_TOKEN (see .env.example)")
-    client.run(token)
+    web = None
+    if conf.web_password:
+        web = build_web_server(conf)
+    else:
+        log.warning("WEB_PASSWORD is not set; the web UI is disabled")
+    await run_bot(token, web)
+
+
+async def serve_web(server) -> None:
+    """Run the web server; any failure is logged and never stops the bot."""
+    try:
+        await server.serve()
+        log.error("Web server stopped; the bot continues Discord-only")
+    except (Exception, SystemExit):  # uvicorn exits via sys.exit on bind errors
+        log.exception("Web server failed; the bot continues Discord-only")
+
+
+async def run_bot(token: str, web) -> None:
+    async with client:
+        jobs = [client.start(token)]
+        if web is not None:
+            jobs.append(serve_web(web))
+        await asyncio.gather(*jobs)
+
+
+def run():
+    asyncio.run(amain())
 
 
 if __name__ == "__main__":

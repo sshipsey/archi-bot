@@ -24,6 +24,8 @@ DATAPACKAGE_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "datapac
 CLIENT_VERSION = tuple(int(x) for x in os.environ.get("AP_VERSION", "0.6.3").split("."))
 RELEASE_QUIET_SECS = 3.0    # flush a release after this long with no new items
 GOAL_WAIT_SECS = 90.0       # goal without release -> post text-only after this
+MAX_BACKOFF_SECS = 300      # reconnect backoff cap (host and port mode)
+ROOM_LINK_MAX_BACKOFF_SECS = 60  # reconnect backoff cap with a room link
 
 # Event callback signature: (kind, payload dict)
 #   kind = "status"    payload: {"message": str}
@@ -32,9 +34,15 @@ EventCB = Callable[[str, dict], Awaitable[None]]
 
 
 class APWatcher:
-    def __init__(self, host: str, port: int, slot: str, password: str | None, on_event: EventCB):
+    def __init__(self, host: str, port: int, slot: str, password: str | None, on_event: EventCB,
+                 port_resolver: Callable[[], Awaitable[int]] | None = None):
         self.host, self.port, self.slot, self.password = host, port, slot, password
         self.on_event = on_event
+        self.port_resolver = port_resolver
+        self.own_slot: int | None = None
+        self._is_connected = False
+        self._listeners: list[Callable[[dict], None]] = []
+        self._connect_listeners: list[Callable[[], None]] = []
         self.ws = None
         self.players: dict[int, str] = {}            # slot number -> alias/name
         self.slot_games: dict[int, str] = {}         # slot number -> game name
@@ -53,6 +61,8 @@ class APWatcher:
 
     async def run(self):
         backoff = 5
+        # A room link's room sleeps and wakes on demand; reconnect promptly after a wake.
+        max_backoff = ROOM_LINK_MAX_BACKOFF_SECS if self.port_resolver is not None else MAX_BACKOFF_SECS
         while not self._stop:
             try:
                 await self._connect_once()
@@ -64,14 +74,33 @@ class APWatcher:
             if self._stop:
                 break
             await asyncio.sleep(backoff)
-            backoff = min(backoff * 2, 300)
+            backoff = min(backoff * 2, max_backoff)
 
     def stop(self):
         self._stop = True
         if self.ws is not None:
             asyncio.ensure_future(self.ws.close())
 
+    def add_listener(self, cb: Callable[[dict], None]) -> None:
+        """Register a sync callback invoked with every PrintJSON packet."""
+        self._listeners.append(cb)
+
+    def add_connect_listener(self, cb: Callable[[], None]) -> None:
+        """Register a sync callback invoked on every Connected (each (re)connect)."""
+        self._connect_listeners.append(cb)
+
+    @property
+    def connected(self) -> bool:
+        return self.ws is not None and self._is_connected
+
+    async def say(self, text: str) -> None:
+        if not self.connected:
+            raise ConnectionError("not connected to the Archipelago server")
+        await self._send({"cmd": "Say", "text": text})
+
     async def _connect_once(self):
+        if self.port_resolver is not None:
+            self.port = await self.port_resolver()
         last_err = None
         for scheme in ("wss", "ws"):
             try:
@@ -91,6 +120,7 @@ class APWatcher:
                 for pkt in json.loads(raw):
                     await self._handle(pkt)
         finally:
+            self._is_connected = False
             ws, self.ws = self.ws, None
             await ws.close()
 
@@ -108,10 +138,17 @@ class APWatcher:
             self._store_datapackage(pkt["data"]["games"])
             await self._send_connect()
         elif cmd == "Connected":
+            self.own_slot = pkt.get("slot")
+            self._is_connected = True
             for p in pkt.get("players", []):
                 self.players[p["slot"]] = p.get("alias") or p.get("name")
             for slot_str, info in pkt.get("slot_info", {}).items():
                 self.slot_games[int(slot_str)] = info.get("game", "")
+            for cb in self._connect_listeners:
+                try:
+                    cb()
+                except Exception:
+                    log.exception("Connected listener failed")
             if not self._connect_announced:
                 self._connect_announced = True
                 await self.on_event("status", {"message": f"Connected to {self.host}:{self.port} as {self.slot} — watching all slots <a:ravecat:1456792211021893746>"})
@@ -123,6 +160,11 @@ class APWatcher:
             for p in pkt.get("players", []):
                 self.players[p["slot"]] = p.get("alias") or p.get("name")
         elif cmd == "PrintJSON":
+            for cb in self._listeners:
+                try:
+                    cb(pkt)
+                except Exception:
+                    log.exception("PrintJSON listener failed")
             await self._on_print_json(pkt)
 
     async def _on_room_info(self, pkt: dict):
@@ -180,7 +222,7 @@ class APWatcher:
             self.goaled.add(slot)
             if slot not in self._goal_tasks and slot not in self.announced:
                 self._goal_tasks[slot] = asyncio.create_task(self._goal_timeout(slot))
-        elif ptype in ("Release", "Collect") and ptype == "Release":
+        elif ptype == "Release":
             slot = pkt["slot"]
             self._pending.setdefault(slot, [])
             self._restart_flush(slot)
