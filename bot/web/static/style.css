@@ -29,3 +29,14 @@ li.check.done .name { opacity: 0.7; }
 .spinner { display: none; width: 0.7rem; height: 0.7rem; margin-left: 0.4rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: middle; animation: spin 0.8s linear infinite; }
 .htmx-request .spinner, .htmx-request.spinner { display: inline-block; opacity: 1; }
 @keyframes spin { to { transform: rotate(360deg); } }
+li.check button.release { margin-left: auto; }
+@media (max-width: 600px) {
+  body { padding: 0.5rem; }
+  table { min-width: 0; }
+  /* Drop Game, Status and Active so the checks panel gets the full viewport width. */
+  th:nth-child(2), td:nth-child(2), th:nth-child(4), td:nth-child(4),
+  th:nth-child(5), td:nth-child(5) { display: none; }
+  .checks-row td { padding: 0.4rem 0; }
+  li.check .name { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+  li.check .error { flex: 1 0 100%; }
+}
