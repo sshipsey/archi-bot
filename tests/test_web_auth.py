@@ -48,7 +48,6 @@ def test_login_success_sets_cookie():
     assert "httponly" in r.headers["set-cookie"].lower()
     home = c.get("/")
     assert home.status_code == 200
-    assert home.text == "ok"
 
 
 def test_login_wrong_password():

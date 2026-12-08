@@ -1,0 +1,12 @@
+<li id="check-{{ slot.slot }}-{{ check.location_id }}" class="check{% if check.checked %} done{% endif %}">
+  {% if check.checked %}<span class="tick">✓</span>{% else %}<span class="tick"></span>{% endif %}
+  <span class="name">{{ check.name }}</span>
+  {% if sent %}<span class="sent">sent</span>{% endif %}
+  {% if not check.checked and not disabled_reason %}
+  <button type="button" class="release"
+          hx-post="/release" hx-vals='{{ {"slot_id": slot.slot, "location_id": check.location_id}|tojson }}'
+          hx-target="closest li" hx-swap="outerHTML" hx-disabled-elt="this"
+          hx-confirm="Release {{ check.name }} for {{ slot.name }}? Its item will be sent to another player right away. This can't be undone.">Release<span class="spinner htmx-indicator"></span></button>
+  {% endif %}
+  {% if error %}<span class="error">{{ error }}</span>{% endif %}
+</li>

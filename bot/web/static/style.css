@@ -4,3 +4,28 @@ main.login { max-width: 20rem; margin: 4rem auto; }
 .error { color: #b00020; }
 form label { display: block; margin-bottom: 0.75rem; }
 input, button { font: inherit; padding: 0.4rem 0.6rem; }
+header.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+header.top h1 { font-size: 1.3rem; margin: 0; }
+.meta { font-size: 0.9rem; opacity: 0.8; }
+form.inline { display: inline; margin-left: 0.75rem; }
+button.link { background: none; border: none; text-decoration: underline; cursor: pointer; color: inherit; padding: 0; }
+.banner { background: #b00020; color: #fff; padding: 0.5rem 0.75rem; border-radius: 4px; }
+.note { opacity: 0.8; }
+.table-wrap { overflow-x: auto; margin-top: 1rem; }
+table { border-collapse: collapse; width: 100%; min-width: 34rem; }
+th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
+.badge { font-size: 0.7rem; border: 1px solid currentColor; border-radius: 3px; padding: 0 0.3rem; margin-left: 0.3rem; opacity: 0.8; }
+.bar { display: inline-block; vertical-align: middle; width: 5rem; height: 0.6rem; background: rgba(128, 128, 128, 0.3); border-radius: 3px; overflow: hidden; margin-right: 0.4rem; }
+.bar .fill { height: 100%; background: #2e9e5b; }
+button.expand { background: none; border: none; cursor: pointer; padding: 0 0.3rem; color: inherit; transition: transform 0.1s; }
+button.expand.open { transform: rotate(90deg); }
+.checks h2 { font-size: 1rem; margin: 0.25rem 0; }
+.checks ul { list-style: none; padding: 0; margin: 0; }
+li.check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.25rem 0; }
+li.check .tick { display: inline-block; width: 1.2rem; color: #2e9e5b; }
+li.check .name { flex: 1 1 12rem; }
+li.check.done .name { opacity: 0.7; }
+.sent { font-size: 0.8rem; color: #2e9e5b; }
+.spinner { display: none; width: 0.7rem; height: 0.7rem; margin-left: 0.4rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: middle; animation: spin 0.8s linear infinite; }
+.htmx-request .spinner, .htmx-request.spinner { display: inline-block; opacity: 1; }
+@keyframes spin { to { transform: rotate(360deg); } }

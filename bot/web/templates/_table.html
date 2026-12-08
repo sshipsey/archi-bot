@@ -1,0 +1,35 @@
+<div id="table" class="table-wrap" hx-get="/partials/table" hx-trigger="every 30s" hx-swap="outerHTML">
+  <table>
+    <thead>
+      <tr><th>Slot</th><th>Game</th><th>Checks</th><th>Status</th><th>Active</th></tr>
+    </thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>
+          {% if r.is_manual %}
+          <button type="button" class="expand" aria-label="Show checks for {{ r.name }}"
+                  hx-get="/slot/{{ r.slot }}/checks" hx-trigger="click once"
+                  hx-target="#checks-{{ r.slot }}" hx-swap="innerHTML"
+                  onclick="var e=document.getElementById('row-checks-{{ r.slot }}');e.hidden=!e.hidden;this.classList.toggle('open')">▸</button>
+          {% endif %}
+          {{ r.name }}
+          {% if r.is_manual %}<span class="badge">manual</span>{% endif %}
+        </td>
+        <td>{{ r.game }}</td>
+        <td>
+          <div class="bar"><div class="fill" style="width: {{ r.pct }}%"></div></div>
+          {{ r.done }}/{{ r.total }}
+        </td>
+        <td>{% if r.status == "goal" %}✓ goal{% else %}{{ r.status }}{% endif %}</td>
+        <td>{{ r.last_active }}</td>
+      </tr>
+      {% if r.is_manual %}
+      <tr id="row-checks-{{ r.slot }}" class="checks-row" hidden>
+        <td colspan="5" id="checks-{{ r.slot }}">Loading…</td>
+      </tr>
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

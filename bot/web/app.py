@@ -1,21 +1,26 @@
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
 import secrets
 import time
 from collections import deque
+from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Callable
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
+from bot.admin import ReleaseResult
 from bot.config import Config
 from bot.room import RoomHandle
+from bot.web.views import CheckRow, SlotRow, build_checks, build_overview, utcnow
 
 log = logging.getLogger(__name__)
 
@@ -24,6 +29,8 @@ SESSION_MAX_AGE = 7 * 86400
 LOGIN_WINDOW_S = 60
 LOGIN_MAX_ATTEMPTS = 5
 NO_PASSWORD = "WEB_PASSWORD is not set"
+NEEDS_ROOM_LINK = "web UI needs an archipelago.gg room link"
+NOT_CONNECTED = "Bot is not connected to the room."
 
 
 class LoginRequired(Exception):
@@ -130,9 +137,77 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
         request.session.clear()
         return RedirectResponse("/login", status_code=303)
 
-    @app.get("/", response_class=PlainTextResponse, dependencies=[Depends(require_login)])
-    async def index():
-        return "ok"
+    def tracker_room() -> RoomHandle | None:
+        room = get_room()
+        return room if room is not None and room.tracker is not None else None
+
+    def table_rows(room: RoomHandle, now: datetime) -> list[SlotRow] | None:
+        state = room.tracker.state
+        if state is None:
+            return None
+        return build_overview(state, room.watcher.location_names, cfg.manual_games, now)
+
+    @app.get("/", response_class=HTMLResponse, dependencies=[Depends(require_login)])
+    async def index(request: Request):
+        room = tracker_room()
+        if room is None:
+            return PlainTextResponse(NEEDS_ROOM_LINK)
+        state = room.tracker.state
+        last_error = None
+        if room.admin is not None and room.admin.last_error is not None:
+            message, at = room.admin.last_error
+            last_error = (message, datetime.fromtimestamp(at).strftime("%H:%M"))
+        return render(request, "overview.html",
+                      rows=table_rows(room, utcnow()),
+                      room_id=state.room_id if state else None,
+                      age=max(0, int(time.time() - state.updated_at)) if state else None,
+                      stale=bool(state and state.stale),
+                      last_error=last_error)
+
+    @app.get("/partials/table", response_class=HTMLResponse,
+             dependencies=[Depends(require_login)])
+    async def table_partial(request: Request):
+        room = tracker_room()
+        if room is None:
+            return PlainTextResponse(NEEDS_ROOM_LINK)
+        return render(request, "_table.html", rows=table_rows(room, utcnow()) or [])
+
+    @app.get("/slot/{slot_id}/checks", response_class=HTMLResponse,
+             dependencies=[Depends(require_login)])
+    async def slot_checks(request: Request, slot_id: int):
+        room = tracker_room()
+        state = room.tracker.state if room else None
+        if state is None or slot_id not in state.slots:
+            raise HTTPException(status_code=404)
+        names = room.watcher.location_names
+        row = next(r for r in build_overview(state, names, cfg.manual_games, utcnow())
+                   if r.slot == slot_id)
+        if not row.is_manual:
+            raise HTTPException(status_code=404)
+        return render(request, "_checks.html", slot=row,
+                      checks=build_checks(state, names, slot_id),
+                      disabled_reason=row.disabled_reason)
+
+    @app.post("/release", response_class=HTMLResponse,
+              dependencies=[Depends(require_login_csrf)])
+    async def release(request: Request, slot_id: int = Form(...), location_id: int = Form(...)):
+        room = tracker_room()
+        if room is None or room.admin is None:
+            result = ReleaseResult(False, NOT_CONNECTED)
+        else:
+            # Shielded: cancelling mid-login would skip the logout, so a client
+            # disconnect must not cancel the release.
+            result = await asyncio.shield(room.admin.release_manual_location(slot_id, location_id))
+        host = request.client.host if request.client else "unknown"
+        log.info("release ip=%s slot=%s location=%s ok=%s", host, slot_id, location_id, result.ok)
+
+        state = room.tracker.state if room else None
+        slot = state.slots.get(slot_id) if state else None
+        names = room.watcher.location_names.get(slot.game, {}) if slot else {}
+        slot_view = SimpleNamespace(slot=slot_id, name=slot.name if slot else f"slot {slot_id}")
+        check = CheckRow(location_id, names.get(location_id, f"location {location_id}"), result.ok)
+        return render(request, "_check_row.html", slot=slot_view, check=check, sent=result.ok,
+                      error=None if result.ok else result.message, disabled_reason=None)
 
     app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
