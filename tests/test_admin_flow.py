@@ -143,6 +143,26 @@ async def test_logout_from_other_slot_does_not_unblock():
     assert s.human_admin[0] == "Frank_IRL"
 
 
+async def test_reconnect_clears_stale_human_admin():
+    w, t, s = setup()
+    s.on_print_json(chat(2, "!admin login ****"))
+    assert s.human_admin is not None
+    w.emit_connected()  # room slept and woke: every admin session ended, no Part was seen
+    assert s.human_admin is None
+    assert await s.release_manual_location(1, 187641003) == SENT_SQUAT
+
+
+async def test_human_admin_refusal_shows_date_when_not_today():
+    yesterday = datetime(2026, 12, 7, 14, 2).timestamp()
+    now = datetime(2026, 12, 8, 9, 30).timestamp()
+    times = iter([yesterday])
+    w, t, s = setup(clock=lambda: next(times, now))
+    s.on_print_json(chat(2, "!admin login ****"))
+    res = await s.release_manual_location(1, 187641003)
+    assert res == ReleaseResult(
+        False, "Frank_IRL is logged in as admin (since 2026-12-07 14:02). Ask them to run `!admin logout`.")
+
+
 async def test_own_login_echo_ignored():
     w, t, s = setup()
     assert await s.release_manual_location(1, 187641003) == SENT_SQUAT

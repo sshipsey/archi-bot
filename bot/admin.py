@@ -132,8 +132,15 @@ class AdminSender:
         self._human_slot: int | None = None
         self.last_error: tuple[str, float] | None = None
         watcher.add_listener(self.on_print_json)
+        watcher.add_connect_listener(self.on_connected)
 
-    # ---------------- PrintJSON listener ----------------
+    # ---------------- watcher listeners ----------------
+
+    def on_connected(self) -> None:
+        # A new connection means the room restarted or we reconnected; a room restart
+        # ends every admin session, and we never see a Part for a room that slept.
+        self.human_admin = None
+        self._human_slot = None
 
     def on_print_json(self, pkt: dict) -> None:
         if self._waiter is not None:
@@ -177,9 +184,9 @@ class AdminSender:
                 return ReleaseResult(False, e.message)
             if self.human_admin is not None:
                 name, since = self.human_admin
-                hhmm = time.strftime("%H:%M", time.localtime(since))
                 return ReleaseResult(
-                    False, f"{name} is logged in as admin (since {hhmm}). Ask them to run `!admin logout`.")
+                    False, f"{name} is logged in as admin (since {self._format_since(since)}). "
+                           "Ask them to run `!admin logout`.")
             try:
                 if not self._password:
                     raise _Failed(NO_PASSWORD)
@@ -195,6 +202,12 @@ class AdminSender:
             self.last_error = None
             log.info("released location %s for %s", location_id, plan.player_name)
             return ReleaseResult(True, f"Sent {plan.location_name} for {plan.player_name}.")
+
+    def _format_since(self, since: float) -> str:
+        """HH:MM for a time today (local), else YYYY-MM-DD HH:MM."""
+        then = time.localtime(since)
+        same_day = time.strftime("%Y-%m-%d", then) == time.strftime("%Y-%m-%d", time.localtime(self._clock()))
+        return time.strftime("%H:%M" if same_day else "%Y-%m-%d %H:%M", then)
 
     async def _send_and_confirm(self, plan: ReleasePlan, slot_id: int, location_id: int) -> None:
         try:

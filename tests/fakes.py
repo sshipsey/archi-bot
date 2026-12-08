@@ -40,9 +40,17 @@ class FakeWatcher:
         self.script = script
         self.say_error: BaseException | None = None
         self._listeners: list[Callable[[dict], None]] = []
+        self._connect_listeners: list[Callable[[], None]] = []
 
     def add_listener(self, cb: Callable[[dict], None]) -> None:
         self._listeners.append(cb)
+
+    def add_connect_listener(self, cb: Callable[[], None]) -> None:
+        self._connect_listeners.append(cb)
+
+    def emit_connected(self) -> None:
+        for cb in self._connect_listeners:
+            cb()
 
     def emit(self, pkt: dict) -> None:
         for cb in self._listeners:

@@ -57,6 +57,15 @@ async def test_connected_sets_own_slot():
     assert w.own_slot == 4
 
 
+async def test_connect_listener_called_on_every_connected():
+    w = make_watcher()
+    calls = []
+    w.add_connect_listener(lambda: calls.append(1))
+    await w._handle(CONNECTED)
+    await w._handle(CONNECTED)
+    assert calls == [1, 1]
+
+
 async def test_say_sends_packet():
     w = make_watcher()
     w.ws = FakeWS()

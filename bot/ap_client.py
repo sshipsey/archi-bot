@@ -40,6 +40,7 @@ class APWatcher:
         self.own_slot: int | None = None
         self._is_connected = False
         self._listeners: list[Callable[[dict], None]] = []
+        self._connect_listeners: list[Callable[[], None]] = []
         self.ws = None
         self.players: dict[int, str] = {}            # slot number -> alias/name
         self.slot_games: dict[int, str] = {}         # slot number -> game name
@@ -79,6 +80,10 @@ class APWatcher:
     def add_listener(self, cb: Callable[[dict], None]) -> None:
         """Register a sync callback invoked with every PrintJSON packet."""
         self._listeners.append(cb)
+
+    def add_connect_listener(self, cb: Callable[[], None]) -> None:
+        """Register a sync callback invoked on every Connected (each (re)connect)."""
+        self._connect_listeners.append(cb)
 
     @property
     def connected(self) -> bool:
@@ -135,6 +140,11 @@ class APWatcher:
                 self.players[p["slot"]] = p.get("alias") or p.get("name")
             for slot_str, info in pkt.get("slot_info", {}).items():
                 self.slot_games[int(slot_str)] = info.get("game", "")
+            for cb in self._connect_listeners:
+                try:
+                    cb()
+                except Exception:
+                    log.exception("Connected listener failed")
             if not self._connect_announced:
                 self._connect_announced = True
                 await self.on_event("status", {"message": f"Connected to {self.host}:{self.port} as {self.slot} — watching all slots <a:ravecat:1456792211021893746>"})
