@@ -33,9 +33,10 @@ It binds to `127.0.0.1` only; `deploy/Caddyfile` puts HTTPS in front.
 ## Run locally
 ```bash
 python3 -m venv venv && venv/bin/pip install -r requirements.txt
-cp .env.example .env   # add your Discord token
+cp .env.example .env   # add your Discord token, plus the web UI settings if you want it
 venv/bin/python -m bot.main
 ```
+To use the web UI over plain `http://127.0.0.1` locally, also set `WEB_COOKIE_SECURE=0`.
 
 ## Tests
 ```bash

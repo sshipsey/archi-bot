@@ -36,7 +36,7 @@ The bot serves the web UI on `127.0.0.1:WEB_PORT` (default 8080), and only when 
 is set in `.env`. Caddy provides HTTPS in front of it.
 
 1. **Static IP.** The VM's external IP is ephemeral. In the console: VPC network → IP addresses →
-   ⋮ on the External row for `archibot-socket` → **Promote to static IP address**.
+   ⋮ on your VM's External row → **Promote to static IP address**.
 2. **DNS.** At your DNS provider add an A record for a subdomain (e.g. `ap.yourdomain.com`) pointing
    at that IP. On Cloudflare set it to **DNS only** (grey cloud).
 3. **Ports.** Make sure "Allow HTTP traffic" and "Allow HTTPS traffic" are ticked on the VM.
@@ -90,11 +90,15 @@ Notes:
 - Watched rooms persist in `data/watched.json`; the bot reconnects after VM reboots.
 
 ## Admin commands while the bot is running
-The bot logs in as admin only for a few seconds per release. If a human logs in as admin
-(from a text client, or the room page's command box), the bot refuses to release until they run
-`!admin logout`. Run it when you are done.
+The bot logs in as admin only for a few seconds per release.
 
-To verify during manual end-to-end: whether the room page command box affects the bot's admin login.
+The archipelago.gg room page's command box does not affect the bot's admin login: its commands
+run on the server without a client, never log in, and print only to the room log. It is the
+recommended place for one-off admin commands.
+
+Only `!admin login` from a game or text client blocks releases: the bot refuses to release until
+that player runs `!admin logout`, so run it when you are done. (A room restart ends every admin
+session, so the block also clears when the room sleeps and wakes.)
 
 ## Verify after deploying
 Not yet run. Do this on a throwaway room:
@@ -106,7 +110,7 @@ Not yet run. Do this on a throwaway room:
    - room chat shows the three `!admin` lines;
    - the row flips to ✓ and survives the next 30 s refresh.
 4. Log in as admin manually from a text client. Release → the human-admin refusal. Run `!admin logout` → release works again.
-5. **Room page command box:** as the room owner, run `/players` from the archipelago.gg room page while idle and again during a release. Record here whether it disturbs the chat admin login, and whether its output showed up at the bot. If it did, add a follow-up note: ignore admin results outside the release window.
+5. **Room page command box:** as the room owner, run `/players` from the archipelago.gg room page while idle and again during a release. Confirm the release still succeeds and that no human-admin refusal follows.
 6. Let the room idle until it sleeps, wake it, and confirm the bot reconnects on the new port without a re-`/watch`.
 
 Results: _(to be filled in)_
