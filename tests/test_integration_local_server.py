@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -55,19 +56,35 @@ async def _wait_for(predicate, timeout: float, what: str) -> None:
     raise TimeoutError(f"timed out waiting for {what}")
 
 
+def _log_tail(path, lines: int = 40) -> str:
+    try:
+        return "\n".join(path.read_text(errors="replace").splitlines()[-lines:])
+    except OSError:
+        return "(no server log)"
+
+
 @pytest.fixture
-async def server():
-    proc = subprocess.Popen(
-        [sys.executable, "MultiServer.py", AP_TEST_MULTIDATA, "--port", str(PORT),
-         "--server_password", PASSWORD],
-        cwd=AP_SOURCE_DIR, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+async def server(tmp_path):
+    # MultiServer writes its .apsave next to the multidata; run from a fresh copy so
+    # every run starts with nothing checked.
+    multidata = tmp_path / os.path.basename(AP_TEST_MULTIDATA)
+    shutil.copyfile(AP_TEST_MULTIDATA, multidata)
+    log_path = tmp_path / "multiserver.log"
+    with open(log_path, "wb") as log_file:
+        proc = subprocess.Popen(
+            [sys.executable, "MultiServer.py", str(multidata), "--port", str(PORT),
+             "--server_password", PASSWORD],
+            cwd=AP_SOURCE_DIR, stdin=subprocess.DEVNULL, stdout=log_file,
+            stderr=subprocess.STDOUT)
     try:
         deadline = time.monotonic() + 60
         while not _port_open(PORT):
             if proc.poll() is not None:
-                raise RuntimeError(f"MultiServer exited early (code {proc.returncode})")
+                raise RuntimeError(f"MultiServer exited early (code {proc.returncode}):\n"
+                                   f"{_log_tail(log_path)}")
             if time.monotonic() > deadline:
-                raise TimeoutError("MultiServer port did not open within 60s")
+                raise RuntimeError("MultiServer port did not open within 60s:\n"
+                                   f"{_log_tail(log_path)}")
             await asyncio.sleep(0.5)
         yield proc
     finally:
@@ -123,6 +140,8 @@ async def _recv(ws, cmd: str, timeout: float = 15) -> dict:
             for pkt in json.loads(await ws.recv()):
                 if pkt.get("cmd") == cmd:
                     return pkt
+                if pkt.get("cmd") == "ConnectionRefused":
+                    raise RuntimeError(f"ConnectionRefused: {pkt.get('errors')}")
     return await asyncio.wait_for(go(), timeout)
 
 
