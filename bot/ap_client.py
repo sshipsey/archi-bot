@@ -24,6 +24,8 @@ DATAPACKAGE_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "datapac
 CLIENT_VERSION = tuple(int(x) for x in os.environ.get("AP_VERSION", "0.6.3").split("."))
 RELEASE_QUIET_SECS = 3.0    # flush a release after this long with no new items
 GOAL_WAIT_SECS = 90.0       # goal without release -> post text-only after this
+MAX_BACKOFF_SECS = 300      # reconnect backoff cap (host and port mode)
+ROOM_LINK_MAX_BACKOFF_SECS = 60  # reconnect backoff cap with a room link
 
 # Event callback signature: (kind, payload dict)
 #   kind = "status"    payload: {"message": str}
@@ -59,6 +61,8 @@ class APWatcher:
 
     async def run(self):
         backoff = 5
+        # A room link's room sleeps and wakes on demand; reconnect promptly after a wake.
+        max_backoff = ROOM_LINK_MAX_BACKOFF_SECS if self.port_resolver is not None else MAX_BACKOFF_SECS
         while not self._stop:
             try:
                 await self._connect_once()
@@ -70,7 +74,7 @@ class APWatcher:
             if self._stop:
                 break
             await asyncio.sleep(backoff)
-            backoff = min(backoff * 2, 300)
+            backoff = min(backoff * 2, max_backoff)
 
     def stop(self):
         self._stop = True

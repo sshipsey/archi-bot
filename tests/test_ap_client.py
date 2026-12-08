@@ -94,6 +94,38 @@ async def test_itemsend_without_release_does_not_announce():
     assert not [e for e in w.events if e[0] == "completed"]
 
 
+async def _backoffs(monkeypatch, w, n=8):
+    """Delays slept between n failed connection attempts."""
+    async def fail():
+        raise OSError("down")
+
+    sleeps = []
+
+    async def fake_sleep(delay):
+        sleeps.append(delay)
+        if len(sleeps) >= n:
+            w._stop = True
+
+    monkeypatch.setattr(w, "_connect_once", fail)
+    monkeypatch.setattr("bot.ap_client.asyncio.sleep", fake_sleep)
+    await w.run()
+    return sleeps
+
+
+async def _resolver():
+    return 1
+
+
+async def test_backoff_capped_at_60s_in_room_link_mode(monkeypatch):
+    sleeps = await _backoffs(monkeypatch, make_watcher(port_resolver=_resolver))
+    assert sleeps == [5, 10, 20, 40, 60, 60, 60, 60]
+
+
+async def test_backoff_grows_to_300s_in_host_port_mode(monkeypatch):
+    sleeps = await _backoffs(monkeypatch, make_watcher())
+    assert sleeps == [5, 10, 20, 40, 80, 160, 300, 300]
+
+
 async def test_reconnect_resolves_port_each_time(monkeypatch):
     ports = iter([1111, 2222])
 
