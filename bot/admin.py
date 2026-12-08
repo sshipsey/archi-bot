@@ -32,7 +32,9 @@ SESSION_TAKEN = "Admin session was taken by someone else during the release; not
 CONFIRM_TIMEOUT = (f"No confirmation from the server within {CONFIRM_TIMEOUT_S}s"
                    " — check the room before retrying.")
 
-_BAD_NAME_RE = re.compile(r"[\s'\"]")
+# The server splits commands with shlex, so whitespace, quotes and backslash (an escape)
+# would change the player name it sees.
+_BAD_NAME_RE = re.compile(r"[\s'\"\\]")
 
 
 class ReleaseRefused(Exception):

@@ -50,7 +50,7 @@ def test_already_checked_refused():
     assert e.value.message == "245x1 Bench is already checked for Ship_IRL."
 
 
-@pytest.mark.parametrize("name", ["Ship IRL", "Ship'IRL", 'Ship"IRL'])
+@pytest.mark.parametrize("name", ["Ship IRL", "Ship'IRL", 'Ship"IRL', "Ship\\IRL"])
 def test_bad_name_refused(name):
     with pytest.raises(ReleaseRefused) as e:
         plan(make_state(ship_name=name), 1, 187641003)
