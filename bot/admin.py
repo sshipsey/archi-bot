@@ -99,6 +99,11 @@ class _Failed(Exception):
         self.message = message
 
 
+class _TimedOut(_Failed):
+    def __init__(self):
+        super().__init__(CONFIRM_TIMEOUT)
+
+
 def _text(pkt: dict) -> str:
     return "".join(part.get("text", "") for part in pkt.get("data") or [])
 
@@ -192,7 +197,11 @@ class AdminSender:
             return ReleaseResult(True, f"Sent {plan.location_name} for {plan.player_name}.")
 
     async def _send_and_confirm(self, plan: ReleasePlan, slot_id: int, location_id: int) -> None:
-        reply = await self._request(f"!admin login {self._password}", self._login_reply, self._reply_timeout)
+        try:
+            reply = await self._request(f"!admin login {self._password}", self._login_reply, self._reply_timeout)
+        except _TimedOut:
+            await self._logout()  # the login may have been accepted late; never hold admin silently
+            raise
         text = _text(reply)
         if "Password incorrect" in text:
             raise _Failed(PASSWORD_REJECTED)
@@ -240,7 +249,7 @@ class AdminSender:
             try:
                 return await asyncio.wait_for(fut, timeout)
             except asyncio.TimeoutError:
-                raise _Failed(CONFIRM_TIMEOUT)
+                raise _TimedOut()
         finally:
             self._waiter = None
             fut.cancel()

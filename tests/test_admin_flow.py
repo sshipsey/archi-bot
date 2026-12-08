@@ -94,7 +94,9 @@ async def test_login_reply_timeout():
     w, t, s = setup(server=lambda w, text: [], reply_timeout=0.05)
     res = await s.release_manual_location(1, 187641003)
     assert res == ReleaseResult(False, "No confirmation from the server within 10s — check the room before retrying.")
-    assert w.said == ["!admin login pw"]
+    assert w.said == ["!admin login pw", "!admin logout"]
+    assert t.released == []
+    assert s.last_error[0] == res.message
 
 
 async def test_itemsend_for_other_location_is_not_confirmation():
