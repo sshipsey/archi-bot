@@ -1,0 +1,3 @@
+{"player_game": [{"team": 0, "player": 1, "game": "Ship IRL Manual"}, {"team": 0, "player": 2, "game": "Frank IRL Manual"}, {"team": 0, "player": 3, "game": "A Link to the Past"}],
+ "player_locations_total": [{"team": 0, "player": 1, "total_locations": 13}, {"team": 0, "player": 2, "total_locations": 10}, {"team": 0, "player": 3, "total_locations": 200}],
+ "datapackage": {}, "groups": []}
