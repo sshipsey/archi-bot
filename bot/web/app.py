@@ -147,22 +147,25 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
             return None
         return build_overview(state, room.watcher.location_names, cfg.manual_games, now)
 
+    def live_context(room: RoomHandle) -> dict:
+        """What the auto-refreshed region shows: tracker age, admin error banner, table."""
+        state = room.tracker.state
+        last_error = None
+        if room.admin is not None and room.admin.last_error is not None:
+            message, at = room.admin.last_error
+            last_error = (message, datetime.fromtimestamp(at).strftime("%H:%M"))
+        return dict(rows=table_rows(room, utcnow()),
+                    age=max(0, int(time.time() - state.updated_at)) if state else None,
+                    stale=bool(state and state.stale), last_error=last_error)
+
     @app.get("/", response_class=HTMLResponse, dependencies=[Depends(require_login)])
     async def index(request: Request):
         room = tracker_room()
         if room is None:
             return PlainTextResponse(NEEDS_ROOM_LINK)
         state = room.tracker.state
-        last_error = None
-        if room.admin is not None and room.admin.last_error is not None:
-            message, at = room.admin.last_error
-            last_error = (message, datetime.fromtimestamp(at).strftime("%H:%M"))
-        return render(request, "overview.html",
-                      rows=table_rows(room, utcnow()),
-                      room_id=state.room_id if state else None,
-                      age=max(0, int(time.time() - state.updated_at)) if state else None,
-                      stale=bool(state and state.stale),
-                      last_error=last_error)
+        return render(request, "overview.html", room_id=state.room_id if state else None,
+                      **live_context(room))
 
     @app.get("/partials/table", response_class=HTMLResponse,
              dependencies=[Depends(require_login)])
@@ -170,7 +173,7 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
         room = tracker_room()
         if room is None:
             return PlainTextResponse(NEEDS_ROOM_LINK)
-        return render(request, "_table.html", rows=table_rows(room, utcnow()) or [])
+        return render(request, "_table.html", **live_context(room))
 
     @app.get("/slot/{slot_id}/checks", response_class=HTMLResponse,
              dependencies=[Depends(require_login)])

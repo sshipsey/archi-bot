@@ -161,3 +161,21 @@ def test_name_with_apostrophe_escaped():
     names = {**NAMES, "Ship IRL Manual": {**SHIP, LOC: "The Princess's Secret Slide"}}
     r = make_client(make_room(names=names)).get("/slot/1/checks")
     assert 'hx-confirm="Release The Princess&#39;s Secret Slide for Ship_IRL?' in r.text
+
+
+def test_table_partial_preserves_open_panels():
+    r = make_client(make_room()).get("/partials/table")
+    for slot in (1, 2):
+        assert f'id="row-checks-{slot}" class="checks-row" hx-preserve="true"' in r.text
+        assert f'id="expand-{slot}"' in r.text
+    assert 'id="row-checks-3"' not in r.text
+
+
+def test_table_partial_refreshes_header_and_banner():
+    admin = FakeAdmin()
+    admin.last_error = ("Server password rejected (Password incorrect).", 1_700_000_000.0)
+    state = make_state()
+    state.stale = True
+    r = make_client(make_room(admin, state=state)).get("/partials/table")
+    assert "Server password rejected (Password incorrect)." in r.text
+    assert "tracker updated" in r.text and "· stale" in r.text

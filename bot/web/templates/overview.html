@@ -3,20 +3,10 @@
 {% block content %}
 <header class="top">
   <h1>Archipelago{% if room_id %} — {{ room_id }}{% endif %}</h1>
-  <div class="meta">
-    {% if age is not none %}tracker updated {{ age }}s ago{% if stale %} · stale{% endif %}{% endif %}
-    <form method="post" action="/logout" class="inline">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button type="submit" class="link">Log out</button>
-    </form>
-  </div>
+  <form method="post" action="/logout" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="link">Log out</button>
+  </form>
 </header>
-{% if last_error %}
-<p class="banner">{{ last_error[0] }} ({{ last_error[1] }})</p>
-{% endif %}
-{% if rows is none %}
-<p class="note">Loading tracker data…</p>
-{% else %}
 {% include "_table.html" %}
-{% endif %}
 {% endblock %}
