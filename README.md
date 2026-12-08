@@ -14,17 +14,32 @@ the big check drop — every released item, colored like the AP text client.
 - If someone goals with releasing disabled, it still posts a text announcement
   after 90s.
 
+## Web UI
+Optional, password-protected page served alongside the bot. It shows each manual
+slot's checks with a **Release** button per location, which sends the check via
+the room's remote admin. It needs an archipelago.gg room link in `/watch`, plus
+`WEB_PASSWORD`, `WEB_SECRET_KEY` and `AP_SERVER_PASSWORD` (see `.env.example`).
+It binds to `127.0.0.1` only; `deploy/Caddyfile` puts HTTPS in front.
+
 ## Layout
 - `bot/ap_client.py` — AP websocket protocol, release detection
 - `bot/render.py` — text-client-style image rendering
 - `bot/main.py` — Discord bot, `/watch` `/unwatch` `/status`, persistence
-- `deploy/` — systemd unit + GCP free-tier setup guide
+- `bot/tracker.py` — archipelago.gg room/tracker API client
+- `bot/admin.py` — admin login and manual release (the only place `!admin` is sent)
+- `bot/web/` — FastAPI web UI (templates, static files)
+- `deploy/` — systemd unit, Caddyfile and GCP free-tier setup guide
 
 ## Run locally
 ```bash
 python3 -m venv venv && venv/bin/pip install -r requirements.txt
 cp .env.example .env   # add your Discord token
 venv/bin/python -m bot.main
+```
+
+## Tests
+```bash
+pip install -r requirements-dev.txt && pytest
 ```
 
 See `deploy/gcp-setup.md` for hosting it free on GCP.

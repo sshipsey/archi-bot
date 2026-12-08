@@ -1,0 +1,5 @@
+# Replace ap.example.com with your own hostname (the DNS A record must point at the VM).
+# Caddy gets and renews the HTTPS certificate automatically.
+ap.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
