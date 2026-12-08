@@ -236,7 +236,7 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
     # Middleware added later is outermost: the password check wraps SessionMiddleware
     # (a 503 needs no session), which wraps the routes.
     app.add_middleware(SessionMiddleware, secret_key=secret_key, max_age=SESSION_MAX_AGE,
-                       same_site="lax", https_only=False)
+                       same_site="lax", https_only=cfg.web_cookie_secure)
 
     @app.middleware("http")
     async def _require_password_configured(request: Request, call_next):

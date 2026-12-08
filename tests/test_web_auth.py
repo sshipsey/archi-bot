@@ -9,9 +9,18 @@ from bot.room import RoomHandle, select_web_room
 from bot.web.app import create_app
 
 
-def make_cfg(password="hunter2", secret="s3cret"):
+def make_cfg(password="hunter2", secret="s3cret", cookie_secure=False):
+    # TestClient talks plain http, so tests use non-Secure cookies unless checking the flag.
     return Config(web_password=password, web_secret_key=secret,
-                  ap_server_password=None, manual_games=None)
+                  ap_server_password=None, manual_games=None, web_cookie_secure=cookie_secure)
+
+
+def test_session_cookie_secure_flag():
+    # GET /login stores the CSRF token, so it sets the session cookie.
+    secure = make_client(make_cfg(cookie_secure=True)).get("/login").headers["set-cookie"].lower()
+    plain = make_client(make_cfg()).get("/login").headers["set-cookie"].lower()
+    assert "; secure" in secure
+    assert "; secure" not in plain
 
 
 def make_client(cfg=None):

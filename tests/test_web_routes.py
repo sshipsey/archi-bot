@@ -45,7 +45,7 @@ def make_room(admin=None, names=None, state=...):
 
 def make_client(room):
     cfg = Config(web_password=PASSWORD, web_secret_key="s3cret",
-                 ap_server_password=None, manual_games=None)
+                 ap_server_password=None, manual_games=None, web_cookie_secure=False)
     client = TestClient(create_app(cfg, lambda: room), follow_redirects=False)
     html = client.get("/login").text
     csrf = re.search(r'name="csrf" value="([^"]+)"', html).group(1)

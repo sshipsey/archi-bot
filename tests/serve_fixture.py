@@ -43,7 +43,7 @@ def build_room() -> RoomHandle:
 def main() -> None:
     room = build_room()
     cfg = Config(web_password="test", web_secret_key="fixture", ap_server_password=None,
-                 manual_games=None)
+                 manual_games=None, web_cookie_secure=False)  # served over plain http
     uvicorn.run(create_app(cfg, lambda: room), host="127.0.0.1", port=8080)
 
 

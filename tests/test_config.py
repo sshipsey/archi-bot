@@ -25,6 +25,16 @@ def test_numeric_env_parsed_as_int():
     assert c.web_port == 9000 and c.web_room_channel == 123456
 
 
+def test_cookie_secure_defaults_true():
+    assert load_config({}).web_cookie_secure is True
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("0", False), ("false", False), ("No", False), ("1", True), ("true", True), ("", True)])
+def test_cookie_secure_parsed(raw, expected):
+    assert load_config({"WEB_COOKIE_SECURE": raw}).web_cookie_secure is expected
+
+
 @pytest.mark.parametrize("game,expected", [
     ("Ship IRL Manual", True), ("Manual_Pokemon_Someone", True),
     ("A Link to the Past", False), ("Manually", False)])

@@ -14,6 +14,7 @@ class Config:
     web_port: int = 8080
     web_room_channel: int | None = None
     ap_web_base: str = "https://archipelago.gg"
+    web_cookie_secure: bool = True
 
 
 def _get(env: Mapping[str, str], key: str) -> str | None:
@@ -43,7 +44,14 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         web_port=int(port) if port is not None else 8080,
         web_room_channel=int(room) if room is not None else None,
         ap_web_base=_get(env, "AP_WEB_BASE") or "https://archipelago.gg",
+        web_cookie_secure=_parse_bool(_get(env, "WEB_COOKIE_SECURE"), default=True),
     )
+
+
+def _parse_bool(raw: str | None, *, default: bool) -> bool:
+    if raw is None:
+        return default
+    return raw.strip().lower() not in ("0", "false", "no")
 
 
 def is_manual_game(game: str, manual_games: frozenset[str] | None) -> bool:
