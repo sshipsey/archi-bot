@@ -25,6 +25,7 @@ from .tracker import TrackerClient, parse_room_link
 from .web.app import create_app
 
 logging.basicConfig(level=logging.INFO)
+logging.getLogger("httpx").setLevel(logging.WARNING)  # one INFO line per tracker poll
 log = logging.getLogger("bot")
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
