@@ -92,10 +92,28 @@ async def test_released_overlay_survives_stale_refresh(tc, server):
 
 async def test_live_failure_marks_stale_keeps_last(tc, server):
     first = await tc.refresh()
+    snapshot = {k: set(v.checked) for k, v in first.slots.items()}
+    updated = first.updated_at
     server.live_status = 500
     state = await tc.refresh()
     assert state.stale is True
-    assert state.slots == first.slots
+    assert {k: v.checked for k, v in state.slots.items()} == snapshot
+    assert state.updated_at == updated
+
+
+async def test_mark_released_updates_state_immediately(tc):
+    state = await tc.refresh()
+    tc.mark_released(1, 187641003)
+    assert 187641003 in state.slots[1].checked
+
+
+async def test_released_kept_when_live_fetch_fails(tc, server):
+    await tc.refresh()
+    tc.mark_released(1, 187641003)
+    server.live_status = 500
+    state = await tc.refresh()
+    assert state.stale is True
+    assert 187641003 in state.slots[1].checked
 
 
 async def test_first_refresh_failure_raises(tc, server):

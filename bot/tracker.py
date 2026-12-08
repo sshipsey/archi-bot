@@ -87,6 +87,8 @@ class TrackerClient:
 
     def mark_released(self, slot: int, location_id: int) -> None:
         self._released.setdefault(slot, set()).add(location_id)
+        if self.state is not None and slot in self.state.slots:
+            self.state.slots[slot].checked.add(location_id)
 
     async def refresh(self) -> RoomState:
         try:
