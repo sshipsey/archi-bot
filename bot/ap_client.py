@@ -32,9 +32,14 @@ EventCB = Callable[[str, dict], Awaitable[None]]
 
 
 class APWatcher:
-    def __init__(self, host: str, port: int, slot: str, password: str | None, on_event: EventCB):
+    def __init__(self, host: str, port: int, slot: str, password: str | None, on_event: EventCB,
+                 port_resolver: Callable[[], Awaitable[int]] | None = None):
         self.host, self.port, self.slot, self.password = host, port, slot, password
         self.on_event = on_event
+        self.port_resolver = port_resolver
+        self.own_slot: int | None = None
+        self._is_connected = False
+        self._listeners: list[Callable[[dict], None]] = []
         self.ws = None
         self.players: dict[int, str] = {}            # slot number -> alias/name
         self.slot_games: dict[int, str] = {}         # slot number -> game name
@@ -71,7 +76,22 @@ class APWatcher:
         if self.ws is not None:
             asyncio.ensure_future(self.ws.close())
 
+    def add_listener(self, cb: Callable[[dict], None]) -> None:
+        """Register a sync callback invoked with every PrintJSON packet."""
+        self._listeners.append(cb)
+
+    @property
+    def connected(self) -> bool:
+        return self.ws is not None and self._is_connected
+
+    async def say(self, text: str) -> None:
+        if not self.connected:
+            raise ConnectionError("not connected to the Archipelago server")
+        await self._send({"cmd": "Say", "text": text})
+
     async def _connect_once(self):
+        if self.port_resolver is not None:
+            self.port = await self.port_resolver()
         last_err = None
         for scheme in ("wss", "ws"):
             try:
@@ -91,6 +111,7 @@ class APWatcher:
                 for pkt in json.loads(raw):
                     await self._handle(pkt)
         finally:
+            self._is_connected = False
             ws, self.ws = self.ws, None
             await ws.close()
 
@@ -108,6 +129,8 @@ class APWatcher:
             self._store_datapackage(pkt["data"]["games"])
             await self._send_connect()
         elif cmd == "Connected":
+            self.own_slot = pkt.get("slot")
+            self._is_connected = True
             for p in pkt.get("players", []):
                 self.players[p["slot"]] = p.get("alias") or p.get("name")
             for slot_str, info in pkt.get("slot_info", {}).items():
@@ -123,6 +146,11 @@ class APWatcher:
             for p in pkt.get("players", []):
                 self.players[p["slot"]] = p.get("alias") or p.get("name")
         elif cmd == "PrintJSON":
+            for cb in self._listeners:
+                try:
+                    cb(pkt)
+                except Exception:
+                    log.exception("PrintJSON listener failed")
             await self._on_print_json(pkt)
 
     async def _on_room_info(self, pkt: dict):
@@ -180,7 +208,7 @@ class APWatcher:
             self.goaled.add(slot)
             if slot not in self._goal_tasks and slot not in self.announced:
                 self._goal_tasks[slot] = asyncio.create_task(self._goal_timeout(slot))
-        elif ptype in ("Release", "Collect") and ptype == "Release":
+        elif ptype == "Release":
             slot = pkt["slot"]
             self._pending.setdefault(slot, [])
             self._restart_flush(slot)
