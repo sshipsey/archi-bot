@@ -1,0 +1,6 @@
+:root { color-scheme: light dark; }
+body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem; }
+main.login { max-width: 20rem; margin: 4rem auto; }
+.error { color: #b00020; }
+form label { display: block; margin-bottom: 0.75rem; }
+input, button { font: inherit; padding: 0.4rem 0.6rem; }
