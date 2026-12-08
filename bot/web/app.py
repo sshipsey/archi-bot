@@ -225,7 +225,9 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
         slot = state.slots.get(slot_id) if state else None
         names = room.watcher.location_names.get(slot.game, {}) if slot else {}
         slot_view = SimpleNamespace(slot=slot_id, name=slot.name if slot else f"slot {slot_id}")
-        check = CheckRow(location_id, names.get(location_id, f"location {location_id}"), result.ok)
+        # A refusal for an already-checked location shows the row as checked, with no button.
+        checked = result.ok or (slot is not None and location_id in slot.checked)
+        check = CheckRow(location_id, names.get(location_id, f"location {location_id}"), checked)
         return render(request, "_check_row.html", slot=slot_view, check=check, sent=result.ok,
                       error=None if result.ok else result.message, disabled_reason=None)
 

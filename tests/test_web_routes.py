@@ -121,6 +121,17 @@ def test_release_failure_row_shows_message_escaped():
     assert 'hx-post="/release"' in r.text
 
 
+def test_release_already_checked_renders_checked_row():
+    msg = "245x1 Bench is already checked for Ship_IRL."
+    admin = FakeAdmin(ReleaseResult(False, msg))
+    r = make_client(make_room(admin)).post("/release",
+                                           data={"slot_id": 1, "location_id": 187641002})
+    assert "✓" in r.text and 'class="check done"' in r.text
+    assert msg in r.text
+    assert "hx-post" not in r.text
+    assert '<span class="sent">' not in r.text
+
+
 def test_release_rejects_non_integer_ids():
     admin = FakeAdmin()
     client = make_client(make_room(admin))
