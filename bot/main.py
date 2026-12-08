@@ -69,9 +69,10 @@ def make_event_handler(channel_id: int):
 
 
 def parse_watch_target(server: str, port: int | None) -> dict:
-    room_id = parse_room_link(server)
-    if room_id is not None:
-        return {"room_id": room_id}
+    if port is None or "://" in server:
+        room_id = parse_room_link(server)
+        if room_id is not None:
+            return {"room_id": room_id}
     if port is None:
         raise ValueError("Give a port, or an archipelago.gg room link")
     return {"server": server, "port": port}
@@ -179,12 +180,29 @@ async def amain() -> None:
     token = os.environ.get("DISCORD_TOKEN")
     if not token:
         raise SystemExit("Set DISCORD_TOKEN (see .env.example)")
-    jobs = [client.start(token)]
+    web = None
     if conf.web_password:
-        jobs.append(build_web_server(conf).serve())
+        web = build_web_server(conf)
     else:
         log.warning("WEB_PASSWORD is not set; the web UI is disabled")
-    await asyncio.gather(*jobs)
+    await run_bot(token, web)
+
+
+async def serve_web(server) -> None:
+    """Run the web server; any failure is logged and never stops the bot."""
+    try:
+        await server.serve()
+        log.error("Web server stopped; the bot continues Discord-only")
+    except (Exception, SystemExit):  # uvicorn exits via sys.exit on bind errors
+        log.exception("Web server failed; the bot continues Discord-only")
+
+
+async def run_bot(token: str, web) -> None:
+    async with client:
+        jobs = [client.start(token)]
+        if web is not None:
+            jobs.append(serve_web(web))
+        await asyncio.gather(*jobs)
 
 
 def run():
