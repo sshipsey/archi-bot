@@ -9,6 +9,7 @@ from bot.config import is_manual_game
 from bot.tracker import RoomState
 
 GOAL_STATUS = 30
+WAITING_FOR_CONNECTION = "Waiting for room connection — release disabled"
 
 
 @dataclass(frozen=True)
@@ -52,8 +53,12 @@ def build_overview(state: RoomState, location_names_by_game: dict[str, dict[int,
         done = len(slot.checked)
         manual = is_manual_game(slot.game, manual_games)
         reason = None
-        if manual:
-            reason = release_disabled_reason(slot, location_names_by_game.get(slot.game, {}),
+        if manual and slot.game not in location_names_by_game:
+            # The watcher hasn't connected and loaded the datapackage yet; release
+            # itself still refuses (as a location set mismatch).
+            reason = WAITING_FOR_CONNECTION
+        elif manual:
+            reason = release_disabled_reason(slot, location_names_by_game[slot.game],
                                              manual_games)
         if slot.status == GOAL_STATUS:
             status = "goal"

@@ -35,6 +35,13 @@ def test_overview_rows_and_sort():
     assert link.status == "goal" and link.is_manual is False
 
 
+def test_waiting_for_connection_reason_when_game_not_loaded():
+    rows = {r.name: r for r in build_overview(make_state(), {}, None, NOW)}
+    assert rows["Ship_IRL"].disabled_reason == "Waiting for room connection — release disabled"
+    assert rows["Frank_IRL"].disabled_reason == "Waiting for room connection — release disabled"
+    assert rows["Link"].disabled_reason is None
+
+
 def test_last_active_formatting():
     assert format_last_active(NOW - timedelta(days=3), NOW) == "3d ago"
     assert format_last_active(NOW - timedelta(minutes=90), NOW) == "1h ago"

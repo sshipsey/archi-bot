@@ -185,6 +185,14 @@ def test_table_partial():
     assert 'hx-trigger="every 30s"' in r.text and "Frank_IRL" in r.text
 
 
+def test_checks_before_room_connection_shows_waiting():
+    r = make_client(make_room(names={})).get("/slot/1/checks")
+    assert r.status_code == 200
+    assert "Waiting for room connection — release disabled" in r.text
+    assert "Location set mismatch" not in r.text
+    assert "hx-post" not in r.text
+
+
 def test_checks_for_non_manual_slot_is_404():
     assert make_client(make_room()).get("/slot/3/checks").status_code == 404
 
