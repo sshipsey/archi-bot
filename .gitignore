@@ -10,3 +10,4 @@ __pycache__/
 .git-credentials
 .gitconfig
 .pytest_cache/
+.claude/launch.json
