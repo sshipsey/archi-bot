@@ -67,11 +67,32 @@ def test_release_is_logged(caplog):
     client = make_client(make_room())
     with caplog.at_level(logging.INFO):
         client.post("/release", data={"slot_id": 1, "location_id": LOC})
-    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("release ")]
+    messages = [r.getMessage() for r in caplog.records]
+    assert f"release requested ip=testclient slot=1 location={LOC}" in messages
+    lines = [m for m in messages if m.startswith("release ip=")]
     assert len(lines) == 1
     assert "slot=1" in lines[0] and f"location={LOC}" in lines[0] and "ok=True" in lines[0]
     assert "ip=testclient" in lines[0]
     assert PASSWORD not in caplog.text
+
+
+class RaisingAdmin(FakeAdmin):
+    async def release_manual_location(self, slot_id, location_id):
+        self.calls.append((slot_id, location_id))
+        raise RuntimeError("boom")
+
+
+def test_release_unexpected_error_shows_message_in_row(caplog):
+    admin = RaisingAdmin()
+    client = make_client(make_room(admin))
+    with caplog.at_level(logging.INFO):
+        r = client.post("/release", data={"slot_id": 1, "location_id": LOC})
+    assert r.status_code == 200
+    assert f'id="check-1-{LOC}"' in r.text
+    assert "Something went wrong — reload to see whether it was sent." in r.text
+    assert "hx-post" not in r.text
+    assert f"release requested ip=testclient slot=1 location={LOC}" in caplog.text
+    assert any(rec.exc_info and "boom" in str(rec.exc_info[1]) for rec in caplog.records)
 
 
 def test_checks_partial_has_release_buttons_with_confirm():

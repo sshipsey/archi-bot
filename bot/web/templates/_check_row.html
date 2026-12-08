@@ -2,7 +2,7 @@
   {% if check.checked %}<span class="tick">✓</span>{% else %}<span class="tick"></span>{% endif %}
   <span class="name">{{ check.name }}</span>
   {% if sent %}<span class="sent">sent</span>{% endif %}
-  {% if not check.checked and not disabled_reason %}
+  {% if not check.checked and not disabled_reason and not hide_release %}
   <button type="button" class="release"
           hx-post="/release" hx-vals='{{ {"slot_id": slot.slot, "location_id": check.location_id}|tojson }}'
           hx-target="closest li" hx-swap="outerHTML" hx-disabled-elt="this"

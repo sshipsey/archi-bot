@@ -9,5 +9,27 @@
 </head>
 <body hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
   {% block content %}{% endblock %}
+  <script>
+    // htmx doesn't swap error responses or network failures; never let a release click
+    // look like nothing happened. The button is removed so the outcome is checked first.
+    (function () {
+      function releaseFailed(evt) {
+        var btn = evt.detail.elt;
+        if (!btn || !btn.matches || !btn.matches("button.release")) return;
+        var row = btn.closest("li");
+        if (!row) return;
+        var msg = row.querySelector(".error");
+        if (!msg) {
+          msg = document.createElement("span");
+          msg.className = "error";
+          row.appendChild(msg);
+        }
+        msg.textContent = "Request failed — reload to see whether it was sent.";
+        btn.remove();
+      }
+      document.body.addEventListener("htmx:responseError", releaseFailed);
+      document.body.addEventListener("htmx:sendError", releaseFailed);
+    })();
+  </script>
 </body>
 </html>

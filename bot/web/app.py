@@ -31,6 +31,7 @@ LOGIN_MAX_ATTEMPTS = 5
 NO_PASSWORD = "WEB_PASSWORD is not set"
 NEEDS_ROOM_LINK = "web UI needs an archipelago.gg room link"
 NOT_CONNECTED = "Bot is not connected to the room."
+RELEASE_CRASHED = "Something went wrong — reload to see whether it was sent."
 
 
 class LoginRequired(Exception):
@@ -194,6 +195,23 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
     @app.post("/release", response_class=HTMLResponse,
               dependencies=[Depends(require_login_csrf)])
     async def release(request: Request, slot_id: int = Form(...), location_id: int = Form(...)):
+        host = request.client.host if request.client else "unknown"
+        # Logged before the release, so the audit trail survives anything that follows.
+        log.info("release requested ip=%s slot=%s location=%s", host, slot_id, location_id)
+        try:
+            return await release_row(request, host, slot_id, location_id)
+        except Exception:
+            log.exception("release of location %s for slot %s failed unexpectedly",
+                          location_id, slot_id)
+            # 200 so htmx swaps the row; no button, since the outcome is unknown.
+            return render(request, "_check_row.html",
+                          slot=SimpleNamespace(slot=slot_id, name=f"slot {slot_id}"),
+                          check=CheckRow(location_id, f"location {location_id}", False),
+                          sent=False, error=RELEASE_CRASHED, disabled_reason=None,
+                          hide_release=True)
+
+    async def release_row(request: Request, host: str, slot_id: int,
+                          location_id: int) -> HTMLResponse:
         room = tracker_room()
         if room is None or room.admin is None:
             result = ReleaseResult(False, NOT_CONNECTED)
@@ -201,7 +219,6 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
             # Shielded: cancelling mid-login would skip the logout, so a client
             # disconnect must not cancel the release.
             result = await asyncio.shield(room.admin.release_manual_location(slot_id, location_id))
-        host = request.client.host if request.client else "unknown"
         log.info("release ip=%s slot=%s location=%s ok=%s", host, slot_id, location_id, result.ok)
 
         state = room.tracker.state if room else None
