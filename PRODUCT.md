@@ -20,7 +20,7 @@ Success: players can see where the multiworld stands at a glance, and report an 
 Unlike general Archipelago trackers, it can *act*: it releases manual locations through the room's admin command, restricted to manual slots and unchecked locations, with confirmation that the item actually went out.
 
 ## Operating Context
-- Shared by one password among the players; Discord is where the group talks and where the bot posts completion announcements with images.
+- Shared by one password among the players (the host has a second, admin password for setting player groups); Discord is where the group talks and where the bot posts completion announcements with images.
 - Releases are irreversible in a live multiworld, so every release goes through a "this can't be undone" confirmation and the page always shows whether the check landed.
 - The bot holds admin only for the seconds a release takes; a human logged in as admin blocks releases until they log out.
 

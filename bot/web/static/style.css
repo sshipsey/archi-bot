@@ -289,3 +289,37 @@ tbody tr:hover td { background: var(--wash); }
   .irl-slot { flex-basis: 100%; max-width: none; }
   .check .release { margin-left: 32px; }
 }
+
+/* Admin: player groups */
+.group-flat { padding-top: 14px; }
+.admin { padding: 0 var(--gutter) 56px; }
+.admin h1 { font-size: clamp(28px, 3vw, 40px); margin: 36px 0 12px; }
+.admin-lede { max-width: 65ch; margin: 0 0 18px; color: var(--ink-2); }
+.saved { display: inline-block; margin: 0 0 18px; padding: 8px 12px; background: var(--acid); border: 2px solid var(--ink); font-weight: 700; }
+.admin .empty { padding-left: 0; }
+.groups-table { max-width: 900px; }
+.groups-table td { height: 50px; }
+.groups-table .c-slot { width: 32%; }
+.groups-table .c-game { width: 33%; }
+.c-player input {
+  width: 100%; max-width: 260px; height: 38px; padding: 0 10px;
+  border: 2px solid var(--ink); border-radius: 0; background: var(--paper);
+}
+.c-player input::placeholder { color: var(--ink-3); }
+.c-player input:focus-visible { outline-offset: 0; }
+.groups-actions {
+  position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+  max-width: 900px; margin-top: 18px; padding: 14px 0; background: var(--paper); border-top: 6px solid var(--ink);
+}
+.btn-save {
+  min-height: 42px; padding: 8px 20px; background: var(--acid); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 0; font-weight: 800; cursor: pointer;
+}
+.btn-save:hover { background: var(--ink); color: var(--acid); }
+@media (max-width: 640px) {
+  .groups-table thead { display: none; }
+  .groups-table tr { display: grid; grid-template-columns: 1fr; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  .groups-table td { height: auto; padding: 2px 0; border: 0; width: auto !important; }
+  .groups-table .c-game { display: block; font-size: 13px; }
+  .c-player input { max-width: none; margin-top: 6px; }
+}

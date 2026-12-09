@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Player groups · ship-archi{% endblock %}
+{% block content %}
+<header class="topbar">
+  <span class="brand display">ship-archi</span>
+  <a class="room-link" href="/">Back to the room</a>
+  <form method="post" action="/logout" class="logout">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="btn-line">Log out</button>
+  </form>
+</header>
+<main class="admin">
+  <h1 class="display">Player groups</h1>
+  <p class="admin-lede">Type who plays each slot. Slots with the same player are grouped together on the room page; leave a slot blank to put it under Everyone else. With no players set, the room page shows one plain list.</p>
+  {% if saved %}<p class="saved" role="status">Saved. The room page picks this up on its next refresh.</p>{% endif %}
+
+  {% if note %}
+  <p class="empty">{{ note }}</p>
+  {% else %}
+  <form method="post" action="/admin" class="groups-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <datalist id="players">{% for p in players %}<option value="{{ p }}">{% endfor %}</datalist>
+    <table class="groups-table">
+      <thead>
+        <tr><th scope="col">Slot</th><th scope="col">Game</th><th scope="col">Player</th></tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td class="c-slot"><label for="player-{{ loop.index }}">{{ r.name }}</label></td>
+          <td class="c-game">{{ r.game }}</td>
+          <td class="c-player">
+            <input type="hidden" name="slot" value="{{ r.name }}">
+            <input id="player-{{ loop.index }}" name="player" list="players" value="{{ assigned.get(r.name, '') }}"
+                   placeholder="Everyone else" autocomplete="off" maxlength="40">
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="groups-actions">
+      <button type="submit" class="btn-save">Save groups</button>
+      <span class="muted">{{ rows|length }} slots in room {{ room_id }}</span>
+    </div>
+  </form>
+  {% endif %}
+</main>
+{% endblock %}

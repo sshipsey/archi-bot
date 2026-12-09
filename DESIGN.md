@@ -118,7 +118,7 @@ components:
 
 The room is billed like a 90s rave flyer. A UV purple header band, an acid yellow summary field closed by a heavy ink rule, and wide heavy display caps announce the room, each player's group, and the headline numbers the way a flyer bills its acts. Underneath, the data lives in a calm, standard tracker table on a white page: hairline rules, tabular figures, system sans. The flyer gives the page its voice; the table does the work.
 
-Density is tracker density: 42px rows, five columns, every slot on one scrolling page grouped by player. Colour is loud in exactly two horizontal fields at the top and quiet everywhere else, so the eye lands on the room's standing first and then reads rows without noise. Hot pink is held back for the one irreversible action and its success. Everything is square-cornered, outlined in 2px ink, and lit by hard offset shadows only where something can be pressed or has just happened.
+Density is tracker density: 42px rows, five columns, every slot on one scrolling page, grouped by player once the host has set groups. Colour is loud in exactly two horizontal fields at the top and quiet everywhere else, so the eye lands on the room's standing first and then reads rows without noise. Hot pink is held back for the one irreversible action and its success. Everything is square-cornered, outlined in 2px ink, and lit by hard offset shadows only where something can be pressed or has just happened.
 
 The page rejects the dark Discord-grey dashboard look that most trackers ship, and it stays light: one self-hosted display weight, no images, no build step.
 
@@ -179,7 +179,7 @@ Flyer brights (UV, acid, pink) over ink and white, with purple-tinted greys for 
 
 ## Layout
 
-A full-bleed vertical stack of horizontal bands, each padded by one fluid side gutter (clamp 16px to 48px): header band (64px min height), optional notice strip, summary field, real-life checks strip, find bar, then one section per player group, each a 100%-width table. No max-width container; the table fills the window on a second monitor.
+A full-bleed vertical stack of horizontal bands, each padded by one fluid side gutter (clamp 16px to 48px): header band (64px min height), optional notice strip, summary field, real-life checks strip, find bar, then one section per player group, each a 100%-width table. Groups come from a mapping the host sets on the admin page (`/admin`, same header band, one slot/game/player table with a sticky acid Save bar; pink stays reserved for sending checks). With no mapping, the slots run as one untitled table. No max-width container; the table fills the window on a second monitor.
 
 The summary is a wrapping flex row aligned to the bottom edge: the bill (world count over a sub-line) on the left, two stats, and the "last active / tracker updated" block pushed to the right. Real-life slots are outlined tiles (min 260px, max 520px) that wrap; an opened tile spans the full row.
 

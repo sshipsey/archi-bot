@@ -1,8 +1,9 @@
 from datetime import datetime, timedelta, timezone
 
 from bot.tracker import RoomState, SlotInfo
+from bot.web.groups import Group, groups_from_assignments
 from bot.web.views import (EVERYONE_ELSE, WAITING_FOR_CONNECTION, build_checks, build_overview,
-                           format_last_active, group_by_player, summarize)
+                           format_last_active, group_slots, summarize)
 
 SHIP_NAMES = [
     "245x1 Bench", "335x1 Squat", "430x1 Deadlift", "1000 Pound Club",
@@ -66,16 +67,41 @@ def test_recent_activity_is_playing():
     assert rows["Ship_IRL"].status == "playing"
 
 
-def test_group_by_player():
+def _grouped_state():
     state = make_state()
     state.slots[4] = SlotInfo(4, "Ship_Tunic", "TUNIC", 302, set(), 0, None)
     state.slots[5] = SlotInfo(5, "CupnE", "Cuphead", 79, set(), 0, None)
-    groups = group_by_player(build_overview(state, NAMES, None, NOW))
-    assert [g.name for g in groups] == ["Ship", EVERYONE_ELSE]
+    return state
+
+
+def test_no_groups_is_one_untitled_list():
+    groups = group_slots(build_overview(_grouped_state(), NAMES, None, NOW), [])
+    assert len(groups) == 1 and groups[0].name is None
+    assert [r.name for r in groups[0].rows] == ["CupnE", "Frank_IRL", "Link", "Ship_IRL", "Ship_Tunic"]
+
+
+def test_group_slots_follows_the_mapping():
+    rows = build_overview(_grouped_state(), NAMES, None, NOW)
+    mapping = [Group("Steve", ("Ship_Tunic", "Ship_IRL", "Gone_Slot")), Group("Cup", ("CupnE",)),
+               Group("Nobody", ("Not_In_Room",))]
+    groups = group_slots(rows, mapping)
+    # Mapping order; empty groups dropped; unclaimed slots last under Everyone else.
+    assert [g.name for g in groups] == ["Steve", "Cup", EVERYONE_ELSE]
     assert [r.name for r in groups[0].rows] == ["Ship_IRL", "Ship_Tunic"]
-    # Single-slot players and names without a player prefix go to Everyone else.
-    assert [r.name for r in groups[1].rows] == ["CupnE", "Frank_IRL", "Link"]
+    assert [r.name for r in groups[2].rows] == ["Frank_IRL", "Link"]
     assert (groups[0].done, groups[0].total) == (1, 315)
+
+
+def test_a_slot_is_only_claimed_once():
+    rows = build_overview(_grouped_state(), NAMES, None, NOW)
+    groups = group_slots(rows, [Group("A", ("Link",)), Group("B", ("Link", "CupnE"))])
+    assert [[r.name for r in g.rows] for g in groups][:2] == [["Link"], ["CupnE"]]
+
+
+def test_groups_from_assignments():
+    groups = groups_from_assignments({"b_2": "frank", "a_1": " Frank ", "c": "", "d": "Ann  Lee",
+                                      "e": "frank"})
+    assert groups == [Group("Ann Lee", ("d",)), Group("frank", ("b_2", "e")), Group("Frank", ("a_1",))]
 
 
 def test_summarize():

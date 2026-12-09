@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from bot.admin import release_disabled_reason
 from bot.config import is_manual_game
 from bot.tracker import RoomState
+from bot.web.groups import Group
 
 GOAL_STATUS = 30
 IDLE_AFTER = timedelta(hours=24)
@@ -36,7 +37,7 @@ class SlotRow:
 
 @dataclass
 class PlayerGroup:
-    name: str
+    name: str | None  # None: the untitled list shown when no groups are set
     rows: list[SlotRow] = field(default_factory=list)
 
     @property
@@ -121,26 +122,26 @@ def build_overview(state: RoomState, location_names_by_game: dict[str, dict[int,
     return rows
 
 
-def player_of(slot_name: str) -> str | None:
-    """The player a slot belongs to, by the slot-naming convention Player_Game."""
-    head, sep, _ = slot_name.partition("_")
-    return head if sep and head else None
+def group_slots(rows: list[SlotRow], groups: list[Group]) -> list[PlayerGroup]:
+    """Arrange rows under the configured player groups.
 
-
-def group_by_player(rows: list[SlotRow]) -> list[PlayerGroup]:
-    """Group slots under their player; players with a single slot go to Everyone else."""
-    groups: dict[str, PlayerGroup] = {}
-    for row in rows:
-        key = player_of(row.name) or EVERYONE_ELSE
-        groups.setdefault(key, PlayerGroup(key)).rows.append(row)
-    rest = groups.pop(EVERYONE_ELSE, PlayerGroup(EVERYONE_ELSE))
-    for key in [k for k, g in groups.items() if len(g.rows) < 2]:
-        rest.rows.extend(groups.pop(key).rows)
-    ordered = sorted(groups.values(), key=lambda g: g.name.lower())
-    if rest.rows:
-        rest.rows.sort(key=lambda r: r.name.lower())
-        ordered.append(rest)
-    return ordered
+    With no groups, every slot goes in one untitled list. Otherwise each group lists its
+    slots that are in the room, and any slot no group claims goes under Everyone else.
+    """
+    if not groups:
+        return [PlayerGroup(None, list(rows))] if rows else []
+    by_name = {r.name: r for r in rows}
+    claimed: set[str] = set()
+    out = []
+    for g in groups:
+        members = [by_name[s] for s in g.slots if s in by_name and s not in claimed]
+        claimed.update(r.name for r in members)
+        if members:
+            out.append(PlayerGroup(g.name, sorted(members, key=lambda r: r.name.lower())))
+    rest = [r for r in rows if r.name not in claimed]
+    if rest:
+        out.append(PlayerGroup(EVERYONE_ELSE, rest))
+    return out
 
 
 def summarize(rows: list[SlotRow], now: datetime) -> RoomSummary:
