@@ -1,4 +1,5 @@
 {% from "_ravecat.html" import ravecat %}
+{% from "_people.html" import avatars %}
 {% macro icon(name) -%}
 {%- if name == "chevron" -%}
 <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg>
@@ -36,7 +37,7 @@
       <span class="stat-label">goals reached</span>
     </div>
     <div class="pulse">
-      {% if s.last_name %}<span>Last active</span><strong>{{ s.last_name }}</strong><span>{{ s.last_active }}</span>
+      {% if s.last_name %}<span>Last active</span><strong>{{ avatars(people_by_slot.get(s.last_name), "people-sm") }}{{ s.last_name }}</strong><span>{{ s.last_active }}</span>
       {% else %}<span>Nobody's started yet.</span>{% endif %}
       {% if age is not none %}<span class="updated">tracker updated {{ age }}s ago{% if stale %} <abbr title="archipelago.gg hasn't refreshed this room's tracker lately, so numbers may be behind.">· stale</abbr>{% endif %}</span>{% endif %}
     </div>
@@ -53,7 +54,7 @@
       <div class="irl-slot" id="irl-{{ r.slot }}">
         <button type="button" class="irl-toggle" id="expand-{{ r.slot }}" aria-expanded="false"
                 aria-controls="panel-{{ r.slot }}" data-src="/slot/{{ r.slot }}/checks">
-          <span class="irl-name">{{ r.name }}</span>
+          {{ avatars(people_by_slot.get(r.name), "people-sm") }}<span class="irl-name">{{ r.name }}</span>
           <span class="irl-count">{{ r.done }}/{{ r.total }}</span>
           <span class="irl-left">{% if r.disabled_reason %}sending off{% elif r.remaining %}{{ r.remaining }} to go{% else %}all sent{% endif %}</span>
           {{ icon("chevron") }}
@@ -79,6 +80,7 @@
   <section class="group" aria-labelledby="group-{{ loop.index }}">
     <h3 id="group-{{ loop.index }}" class="group-title">
       <span class="display">{{ g.name }}</span>
+      {{ avatars(g.people, "people-md", names=True) }}
       <span class="group-meta">{{ g.rows|length }} slot{{ "s" if g.rows|length != 1 }} · {{ "{:,}".format(g.done) }} / {{ "{:,}".format(g.total) }} checks{% if g.goals %} · {{ g.goals }} goal{{ "s" if g.goals != 1 }}{% endif %}</span>
     </h3>
   {% else %}

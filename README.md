@@ -25,6 +25,10 @@ Slots show as one plain list until you group them. Set `WEB_ADMIN_PASSWORD`, log
 with it, and open **Player groups** (`/admin`) to type who plays each slot; slots with the
 same player are grouped on the room page, and slots you leave blank go under Everyone else.
 Groups are saved per room in `data/groups.json`, so a new room starts ungrouped.
+Below the slot table, **Discord players** links each group to the server members who play it
+(several for shared games, none for guests); the room page then shows their names and avatars.
+The bot reads the member list from Discord's API, which needs **Server Members Intent** switched
+on (Developer Portal → Bot → Privileged Gateway Intents). Nobody is messaged.
 
 ## Layout
 - `bot/ap_client.py` — AP websocket protocol, release detection

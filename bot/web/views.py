@@ -39,6 +39,7 @@ class SlotRow:
 class PlayerGroup:
     name: str | None  # None: the untitled list shown when no groups are set
     rows: list[SlotRow] = field(default_factory=list)
+    people: list = field(default_factory=list)  # discord_members.Member, for linked users
 
     @property
     def done(self) -> int:
@@ -132,12 +133,14 @@ def build_overview(state: RoomState, location_names_by_game: dict[str, dict[int,
     return rows
 
 
-def group_slots(rows: list[SlotRow], groups: list[Group]) -> list[PlayerGroup]:
+def group_slots(rows: list[SlotRow], groups: list[Group],
+                people: dict | None = None) -> list[PlayerGroup]:
     """Arrange rows under the configured player groups.
 
     With no groups, every slot goes in one untitled list. Otherwise each group lists its
     slots that are in the room, and any slot no group claims goes under Everyone else.
     """
+    people = people or {}  # Discord user ID -> Member
     if not groups:
         return [PlayerGroup(None, list(rows))] if rows else []
     by_name = {r.name: r for r in rows}
@@ -147,7 +150,8 @@ def group_slots(rows: list[SlotRow], groups: list[Group]) -> list[PlayerGroup]:
         members = [by_name[s] for s in g.slots if s in by_name and s not in claimed]
         claimed.update(r.name for r in members)
         if members:
-            out.append(PlayerGroup(g.name, sorted(members, key=lambda r: r.name.lower())))
+            out.append(PlayerGroup(g.name, sorted(members, key=lambda r: r.name.lower()),
+                                   [people[u] for u in g.discord if u in people]))
     rest = [r for r in rows if r.name not in claimed]
     if rest:
         out.append(PlayerGroup(EVERYONE_ELSE, rest))

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_brand.html" import brand %}
+{% from "_people.html" import avatars %}
 {% block title %}Player groups · {{ event_title() }} · ship-archi{% endblock %}
 {% block content %}
 <header class="topbar">
@@ -12,7 +13,7 @@
 </header>
 <main class="admin">
   <h1 class="display">Player groups</h1>
-  <p class="admin-lede">Type who plays each slot. Slots with the same player are grouped together on the room page; leave a slot blank to put it under Everyone else. With no players set, the room page shows one plain list.</p>
+  <p class="admin-lede">Type who plays each slot. Slots with the same player are grouped together on the room page; leave a slot blank to put it under Everyone else. With no players set, the room page shows one plain list. <a href="#discord">Link groups to Discord members</a> below the table.</p>
   {% if saved %}<p class="saved" role="status">Saved. The room page picks this up on its next refresh.</p>{% endif %}
 
   {% if note %}
@@ -44,6 +45,49 @@
       <span class="muted">{{ rows|length }} slots in room {{ room_id }}</span>
     </div>
   </form>
+
+  <section id="discord" class="discord" aria-labelledby="discord-title">
+    <h2 id="discord-title" class="display">Discord players</h2>
+    <p class="admin-lede">Link each group to the Discord members who play it, so the room page shows their names and avatars. Shared games can have several people; guests can have none. Nobody gets a message.</p>
+    {% if linked %}<p class="saved" role="status">Saved. Avatars show on the room page's next refresh.</p>{% endif %}
+    {% if members_note %}
+    <p class="notice-inline">{{ members_note }}</p>
+    {% elif not groups %}
+    <p class="empty">Save some player groups above first.</p>
+    {% elif members is none or not members %}
+    <p class="empty">No Discord members found in this server.</p>
+    {% else %}
+    <form method="post" action="/admin/discord" class="discord-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <ul class="discord-list">
+      {% for g in groups %}
+        {% set i = loop.index0 %}
+        <li class="discord-group">
+          <div class="discord-head"><strong class="display">{{ g.name }}</strong><span class="muted">{{ g.slots|length }} slot{{ "s" if g.slots|length != 1 }}</span></div>
+          <div class="discord-people">
+            {% for uid in g.discord %}
+              {% set m = members_by_id.get(uid) %}
+              <label class="person-chip">
+                {% if m %}{{ avatars([m], "people-sm") }}<span>{{ m.name }}</span>{% else %}<span class="muted">Left the server ({{ uid }})</span>{% endif %}
+                <input type="checkbox" name="remove-{{ i }}" value="{{ uid }}"><span class="chip-remove">remove</span>
+              </label>
+            {% endfor %}
+            <label class="visually-hidden" for="add-{{ i }}">Add a Discord member to {{ g.name }}</label>
+            <select id="add-{{ i }}" name="add-{{ i }}">
+              <option value="">{% if g.discord %}Add another…{% else %}Add a Discord member…{% endif %}</option>
+              {% for m in members if m.id not in g.discord %}<option value="{{ m.id }}">{{ m.name }}{% if m.name != m.username %} (@{{ m.username }}){% endif %}</option>{% endfor %}
+            </select>
+          </div>
+        </li>
+      {% endfor %}
+      </ul>
+      <div class="groups-actions">
+        <button type="submit" class="btn-save">Save Discord links</button>
+        <span class="muted">Adds one person per group per save; save again to add more.</span>
+      </div>
+    </form>
+    {% endif %}
+  </section>
   {% endif %}
 </main>
 {% endblock %}

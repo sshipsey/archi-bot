@@ -363,3 +363,37 @@ tbody tr:hover td { background: var(--wash); }
 @media (prefers-reduced-motion: reduce) {
   .check.just-sent .cat-party { animation: none; }
 }
+
+/* Discord people: square avatars in ink frames, overlapping like a crowd. */
+.people { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; }
+.avatars { display: inline-flex; }
+.avatars img { display: block; border: 2px solid var(--ink); background: var(--wash); object-fit: cover; }
+.avatars img + img { margin-left: -6px; }
+.people-sm .avatars img { width: 22px; height: 22px; border-width: 1.5px; }
+.people-sm .avatars img + img { margin-left: -5px; }
+.people-md .avatars img { width: 30px; height: 30px; }
+.people-names { font-weight: 700; color: var(--ink); }
+.group-title .people { align-self: center; }
+.irl-toggle .people { margin-right: -2px; }
+.pulse strong { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+
+.discord { max-width: 900px; margin-top: 52px; }
+.discord h2 { font-size: clamp(22px, 2.4vw, 30px); margin: 0 0 12px; }
+.notice-inline { padding: 10px 12px; margin: 0; border: 2px solid var(--ink); background: var(--wash); font-weight: 600; max-width: 65ch; }
+.discord-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.discord-group { display: grid; grid-template-columns: minmax(10rem, 14rem) 1fr; gap: 10px 20px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.discord-head { display: flex; flex-direction: column; gap: 2px; }
+.discord-head .display { font-size: 17px; }
+.discord-people { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.person-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border: 2px solid var(--ink); background: var(--paper); font-weight: 600; cursor: pointer; }
+.person-chip input { margin: 0 0 0 4px; accent-color: var(--error); }
+.chip-remove { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.person-chip:has(input:checked) { background: var(--wash); text-decoration: line-through; color: var(--ink-3); }
+.discord-people select {
+  height: 38px; padding: 0 10px; border: 2px solid var(--ink); border-radius: 0;
+  background: var(--paper); font: inherit; color: var(--ink); max-width: 100%;
+}
+@media (max-width: 640px) {
+  .discord-group { grid-template-columns: 1fr; }
+  .group-title .people-names { display: none; }
+}
