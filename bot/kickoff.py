@@ -25,6 +25,12 @@ GIF_NEON_RAVE = GIF_CDN.format("26gmgLBJWIckWF94c")
 GIF_HYPE = GIF_CDN.format("mXUMLmXSq8grCXRvVQ")
 GIF_LETS_GO = GIF_CDN.format("7WHITBxbuhlB9yAq3i")
 GIF_CROWD = GIF_CDN.format("1o1lMaJcWt2yFza60r")
+GIF_KIRBY = GIF_CDN.format("Ls5nik2jfOGppvdFtU")
+GIF_LUCKY = GIF_CDN.format("mSfHITqiExCYG4KXUA")
+GIF_WITCH = GIF_CDN.format("t4cCKrEkociVYDJrrr")
+GIF_TRUCK = GIF_CDN.format("3o7TKsI8KhnezTjb9K")
+GIF_MARIO = GIF_CDN.format("14635jsdqAbP1e")
+GIF_FESTIVAL = GIF_CDN.format("VGV6xcEAScGfNLutK7")
 GIF_LIVE = GIF_CDN.format("SK9mhBeGaB7Mc")
 
 # The site's own palette, so the countdown strobes through it.
@@ -43,14 +49,14 @@ def countdown_frames() -> list[Frame]:
     r = RAVECAT
     rows = [
         ("10", f"Doors are opening. {r}", UV, GIF_NEON_RAVE),
-        ("9", "Hydrate. Stretch your hands. You will need both.", PINK, None),
-        ("8", f"Somewhere a Hookshot is getting nervous. {r}", ACID, None),
-        ("7", "Every item in the multiworld just woke up.", UV, None),
-        ("6", "The logic has been told. The logic is scared.", PINK, None),
+        ("9", "Hydrate. Stretch your hands. You will need both.", PINK, GIF_KIRBY),
+        ("8", f"Somewhere a Hookshot is getting nervous. {r}", ACID, GIF_LUCKY),
+        ("7", "Every item in the multiworld just woke up.", UV, GIF_WITCH),
+        ("6", "The logic has been told. The logic is scared.", PINK, GIF_TRUCK),
         ("5", f"FIVE. Hold onto your sequence breaks. {r}{r}", ACID, GIF_HYPE),
-        ("4", "Four. Your slot names have never looked so good.", UV, None),
+        ("4", "Four. Your slot names have never looked so good.", UV, GIF_MARIO),
         ("3", f"THREE. {r}{r}{r}", PINK, GIF_LETS_GO),
-        ("2", "TWO. Nobody blink.", ACID, None),
+        ("2", "TWO. Nobody blink.", ACID, GIF_FESTIVAL),
         ("1", f"ONE. {r}{r}{r}{r}{r}", PINK, GIF_CROWD),
     ]
     return [Frame(*row) for row in rows]
@@ -67,14 +73,6 @@ def link_message(site_url: str, event: str) -> str:
 
 
 STEP_SECS = 3.0   # per count: slow enough for each frame's gif to load before the next
-
-
-PREWARM_SECS = 4.0   # head start for Discord to fetch the gifs, before the first count
-
-
-def countdown_images() -> list[str]:
-    """Every gif the countdown will show, in order, once each."""
-    return list(dict.fromkeys(f.image for f in [*countdown_frames(), go_frame()] if f.image))
 
 
 async def run_countdown(show: Callable[[Frame], Awaitable[None]], *, step: float = STEP_SECS,
