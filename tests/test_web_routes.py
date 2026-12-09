@@ -153,10 +153,18 @@ def test_release_requires_csrf():
 
 def test_last_error_banner():
     admin = FakeAdmin()
-    admin.last_error = ("Server password rejected (Password incorrect).", 1_700_000_000.0)
+    admin.last_error = ("Server password rejected (Password incorrect).", time.time() - 120)
     r = make_client(make_room(admin)).get("/")
     assert "Sending is off: the room rejected ship-archi" in r.text
-    assert re.search(r"\((\d+[mhd] ago|just now)\)", r.text)
+    assert "(2m ago)" in r.text
+
+
+def test_last_error_banner_drops_after_ten_minutes():
+    admin = FakeAdmin()
+    admin.last_error = ("Server password rejected (Password incorrect).", time.time() - 601)
+    client = make_client(make_room(admin))
+    assert "Last send problem" not in client.get("/").text
+    assert "Last send problem" not in client.get("/partials/table").text
 
 
 def test_host_port_mode_message():
@@ -219,7 +227,7 @@ def test_table_partial_preserves_open_panels():
 
 def test_table_partial_refreshes_header_and_banner():
     admin = FakeAdmin()
-    admin.last_error = ("Server password rejected (Password incorrect).", 1_700_000_000.0)
+    admin.last_error = ("Server password rejected (Password incorrect).", time.time() - 120)
     state = make_state()
     state.stale = True
     r = make_client(make_room(admin, state=state)).get("/partials/table")

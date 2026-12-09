@@ -39,6 +39,7 @@ RELEASE_CRASHED = "Something went wrong — reload to see whether it was sent."
 SESSION_EXPIRED = "Your session expired. Log in again."
 TOO_MANY_ATTEMPTS = "Too many tries. Wait a minute, then try again."
 TRACKER_NOT_READY = "The tracker isn't loaded yet. This panel will try again shortly."
+SEND_PROBLEM_SHOWN_SECS = 600  # the "last send problem" banner only covers recent failures
 TRACKER_NOT_LOADED = "The tracker isn't loaded yet. Reload in a few seconds."
 GROUPS_NOT_STORED = "This server has nowhere to save player groups."
 
@@ -210,7 +211,9 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
         state = room.tracker.state
         now = utcnow()
         last_error = None
-        if room.admin is not None and room.admin.last_error is not None:
+        recent = (room.admin is not None and room.admin.last_error is not None
+                  and time.time() - room.admin.last_error[1] < SEND_PROBLEM_SHOWN_SECS)
+        if recent:
             message, at = room.admin.last_error
             # Relative, so players in other time zones read it right.
             last_error = (for_players(message),
