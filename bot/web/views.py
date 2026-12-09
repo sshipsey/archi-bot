@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from bot.admin import release_disabled_reason
 from bot.config import is_manual_game
@@ -77,6 +77,16 @@ class CheckRow:
     location_id: int
     name: str
     checked: bool
+
+
+def event_title(today: date) -> str:
+    """The run's name: WGDR (winter, November to March) or SGDR (summer, April to October),
+    with the year the event started, so February 2027 is still WGDR 2026."""
+    if today.month >= 11:
+        return f"WGDR {today.year}"
+    if today.month <= 3:
+        return f"WGDR {today.year - 1}"
+    return f"SGDR {today.year}"
 
 
 def format_last_active(last: datetime | None, now: datetime) -> str:

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from "_ravecat.html" import ravecat %}
-{% block title %}Player groups · ship-archi{% endblock %}
+{% from "_brand.html" import brand %}
+{% block title %}Player groups · {{ event_title() }} · ship-archi{% endblock %}
 {% block content %}
 <header class="topbar">
-  <span class="brand-lockup">{{ ravecat("cat-logo", eager=True) }}<span class="brand display">ship-archi</span></span>
+  {{ brand() }}
   <a class="room-link" href="/">Back to the room</a>
   <form method="post" action="/logout" class="logout">
     <input type="hidden" name="csrf" value="{{ csrf }}">

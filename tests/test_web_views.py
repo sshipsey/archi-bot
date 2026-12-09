@@ -120,3 +120,19 @@ def test_summarize_before_the_run_starts():
         slot.last_activity = None
     s = summarize(build_overview(state, NAMES, None, NOW), NOW)
     assert not s.started and s.last_name is None
+
+
+def test_event_title_names_the_season_and_its_starting_year():
+    from datetime import date
+    from bot.web.views import event_title
+    cases = {
+        date(2026, 10, 31): "SGDR 2026",
+        date(2026, 11, 1): "WGDR 2026",
+        date(2026, 12, 31): "WGDR 2026",
+        date(2027, 1, 1): "WGDR 2026",
+        date(2027, 2, 15): "WGDR 2026",
+        date(2027, 3, 31): "WGDR 2026",
+        date(2027, 4, 1): "SGDR 2027",
+        date(2027, 7, 4): "SGDR 2027",
+    }
+    assert {d: event_title(d) for d in cases} == cases

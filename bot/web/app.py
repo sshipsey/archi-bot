@@ -22,8 +22,8 @@ from bot.admin import (ADMIN_DISABLED, NO_PASSWORD as NO_SERVER_PASSWORD, PASSWO
 from bot.config import Config
 from bot.room import RoomHandle
 from bot.web.groups import GroupStore, groups_from_assignments
-from bot.web.views import (CheckRow, SlotRow, build_checks, build_overview, format_last_active,
-                           group_slots, summarize, utcnow)
+from bot.web.views import (CheckRow, SlotRow, build_checks, build_overview, event_title,
+                           format_last_active, group_slots, summarize, utcnow)
 
 log = logging.getLogger(__name__)
 
@@ -75,6 +75,8 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.get_room = get_room
     templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+    # Worked out per render, so the title flips over on its own at the season boundary.
+    templates.env.globals["event_title"] = lambda: event_title(utcnow().date())
     attempts: dict[str, deque[float]] = {}
 
     def csrf_token(request: Request) -> str:

@@ -1,0 +1,5 @@
+{% from "_ravecat.html" import ravecat %}
+{# Header lockup: the mascot, the bot's name, and the run it's tracking (WGDR/SGDR + year). #}
+{% macro brand() -%}
+<span class="brand-lockup">{{ ravecat("cat-logo", eager=True) }}<span class="brand display">ship-archi</span><span class="event display">{{ event_title() }}</span></span>
+{%- endmacro %}
