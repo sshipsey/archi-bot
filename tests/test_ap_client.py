@@ -145,3 +145,28 @@ async def test_reconnect_resolves_port_each_time(monkeypatch):
             await w._connect_once()
     assert [u.rsplit(":", 1)[1] for u in urls] == ["1111", "1111", "2222", "2222"]
     assert w.port == 2222
+
+
+def make_failing_watcher():
+    async def on_event(kind, payload):
+        raise RuntimeError("403 Forbidden (error code: 50001): Missing Access")
+
+    return APWatcher("host", 1, "Slot", None, on_event)
+
+
+async def test_failed_connected_post_keeps_the_connection(caplog):
+    w = make_failing_watcher()
+    with caplog.at_level("ERROR", logger="ap_client"):
+        await w._handle(CONNECTED)
+    assert w._is_connected and w.own_slot == 4
+    assert any("could not post status event" in r.getMessage() for r in caplog.records)
+
+
+async def test_failed_announcement_is_logged_with_the_slot(caplog):
+    w = make_failing_watcher()
+    w.players[3] = "Alice"
+    with caplog.at_level("ERROR", logger="ap_client"):
+        await w._announce(3, [])
+    msgs = [r.getMessage() for r in caplog.records]
+    assert any("could not post completed event" in m and "Alice" in m and "Missing Access" in m
+               for m in msgs)

@@ -107,6 +107,34 @@ def describe(cfg: dict) -> str:
     return f"room {cfg['room_id']}" if "room_id" in cfg else f"{cfg['server']}:{cfg['port']}"
 
 
+CANT_SEE_CHANNEL = (
+    "I can't see this channel, so I couldn't post here. Add me to this server "
+    "(invite me with the **bot** scope, not just commands), or give my role "
+    "**View Channel** here, then run /watch again.")
+
+
+async def post_problem(interaction: discord.Interaction) -> str | None:
+    """Why the bot couldn't post in the interaction's channel, or None if it can.
+
+    A slash command works even where the bot can't see the channel (a user-installed
+    command, a server it isn't in, a private channel), so check before saving a watch.
+    """
+    try:
+        channel = await client.fetch_channel(interaction.channel_id)
+    except (discord.Forbidden, discord.NotFound):
+        return CANT_SEE_CHANNEL
+    perms = interaction.app_permissions
+    send = ("send_messages_in_threads", "Send Messages in Threads") \
+        if isinstance(channel, discord.Thread) else ("send_messages", "Send Messages")
+    needed = [("view_channel", "View Channel"), send, ("attach_files", "Attach Files")]
+    missing = [label for attr, label in needed if not getattr(perms, attr)]
+    if missing:
+        return ("I can't post properly in this channel. Give my role "
+                + ", ".join(f"**{m}**" for m in missing)
+                + " here, then run /watch again.")
+    return None
+
+
 @tree.command(description="Watch an Archipelago room; posts here when any slot completes.")
 @app_commands.describe(server="AP host, or an archipelago.gg room link", slot="Any valid slot name in the room (used to log in)",
                        port="Room port (not needed with a room link)",
@@ -118,6 +146,10 @@ async def watch(interaction: discord.Interaction, server: str, slot: str,
         target = parse_watch_target(server, port)
     except ValueError as e:
         await interaction.response.send_message(str(e))
+        return
+    problem = await post_problem(interaction)
+    if problem:
+        await interaction.response.send_message(problem, ephemeral=True)
         return
     if ch in rooms:
         stop_room(rooms.pop(ch))

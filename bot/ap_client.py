@@ -151,10 +151,10 @@ class APWatcher:
                     log.exception("Connected listener failed")
             if not self._connect_announced:
                 self._connect_announced = True
-                await self.on_event("status", {"message": f"Connected to {self.host}:{self.port} as {self.slot} — watching all slots <a:ravecat:1456792211021893746>"})
+                await self._emit("status", {"message": f"Connected to {self.host}:{self.port} as {self.slot} — watching all slots <a:ravecat:1456792211021893746>"})
         elif cmd == "ConnectionRefused":
             errs = ", ".join(pkt.get("errors", ["unknown"]))
-            await self.on_event("status", {"message": f"Connection refused: {errs}"})
+            await self._emit("status", {"message": f"Connection refused: {errs}"})
             self._stop = True
         elif cmd == "RoomUpdate":
             for p in pkt.get("players", []):
@@ -264,9 +264,20 @@ class APWatcher:
             title = f"{name} completed! — released {len(lines)} checks" if goaled \
                 else f"{name} released {len(lines)} checks"
             image = render.render_log(title, lines)
-        await self.on_event("completed", {
+        await self._emit("completed", {
             "slot_name": name, "count": len(lines), "image": image, "goaled": goaled,
         })
+
+    async def _emit(self, kind: str, payload: dict) -> None:
+        """Hand an event to the bot. A failed Discord post is logged, never raised:
+        it must not drop the room connection or vanish inside a background task."""
+        try:
+            await self.on_event(kind, payload)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            what = payload.get("slot_name") or payload.get("message", "")
+            log.error("could not post %s event to Discord (%s): %s", kind, what, e)
 
     # ---------------- JSONMessagePart -> colored segments ----------------
 

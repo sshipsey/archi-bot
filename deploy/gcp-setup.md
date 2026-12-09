@@ -99,7 +99,11 @@ are refused). Use the same value as `AP_SERVER_PASSWORD`.
 1. https://discord.com/developers/applications → New Application → Bot → copy token into `.env`
 2. No privileged intents needed.
 3. OAuth2 → URL Generator: scopes `bot` + `applications.commands`; bot permissions
-   **Send Messages** and **Attach Files**. Open the generated URL to invite the bot.
+   **View Channels**, **Send Messages**, **Send Messages in Threads**, **Attach Files** and
+   **Use External Emojis** (permissions integer `274878204928`). Open the generated URL to invite the bot.
+   The Installation page's default install link is separate: if it offers only
+   `applications.commands`, people who use it get the slash commands without the bot joining,
+   and `/watch` then refuses because the bot can't see the channel.
 
 ## 5. Use it
 In the Discord channel where announcements should go:
