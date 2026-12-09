@@ -60,7 +60,7 @@
          aria-valuemin="0" aria-valuemax="{{ pr.total }}" aria-valuenow="{{ pr.done }}"
          aria-valuetext="{{ '{:,}'.format(pr.done) }} of {{ '{:,}'.format(pr.total) }} checks, {{ pr.pct_label }}%">
       <div class="floor-fill" style="width: {{ pr.width }}%"><div class="floor-stripes"></div></div>
-      <span class="floor-tick" style="left: 25%"></span><span class="floor-tick" style="left: 50%"></span><span class="floor-tick" style="left: 75%"></span>
+      {% for t in range(10, 100, 10) %}<span class="floor-tick{% if t == 50 %} is-half{% endif %}" style="left: {{ t }}%"></span>{% endfor %}
       <div class="floor-rider" style="--at: {{ pr.width }}%">
         <span class="cat-run floor-cat" aria-hidden="true"><img src="/static/ravecat-strip.webp" alt="" width="4928" height="156" decoding="async"></span>
       </div>
