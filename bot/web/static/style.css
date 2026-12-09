@@ -29,10 +29,40 @@
   --rule: #e4e1ea;
   --wash: #f5f3f8;
   --error: #b00020;
+  --link: var(--uv);     /* UV as text: links, ticks, focus. Lightened in dark mode. */
+  --track: #ebe8f0;      /* empty part of a slot's progress bar */
+  --stage: #141414;      /* the dancefloor, black in both themes */
+  --on-bright: #141414;  /* text on acid, pink and other bright fills, in both themes */
   --display: "Unbounded", "Archivo Black", sans-serif;
   --text: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   --gutter: clamp(16px, 3.4vw, 48px);
 }
+
+/* Dark mode: the same flyer after dark. The page goes to a purple-black, text turns to lilac
+   white, and the bright fields (UV band, acid summary, chips, the pink send) stay as bright as
+   ever with dark type on them. Chosen with the switch in the header; everyone starts light. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #ece8f3;
+  --ink-2: #bdb5cc;
+  --ink-3: #958da7;
+  --paper: #131118;
+  --rule: #2b2633;
+  --wash: #1f1b27;
+  --error: #ff7a8f;
+  --link: #b893ff;
+  --track: #2e2838;
+  --stage: #07060a;
+}
+/* Fields that stay bright keep the light theme's dark ink inside them. */
+:root[data-theme="dark"] :is(.topbar, .summary) { --ink: #141414; --ink-2: #4a4458; --ink-3: #6b6578; }
+:root[data-theme="dark"] .summary { color: var(--ink); }
+/* Bright chips and buttons: dark type on the fill, light outline against the dark page. */
+:root[data-theme="dark"] :is(.btn-go, .tag-sent, .irl-left, .chip-goal, .hints-label, .tag-priority,
+  .saved, .btn-save, .confirm-what strong, .badge:hover, .pin-me[aria-pressed="true"],
+  .group.is-mine .group-title .display) { color: var(--on-bright); }
+:root[data-theme="dark"] .btn-save:hover { background: var(--on-bright); color: var(--acid); }
+:root[data-theme="dark"] .is-goal .slot-meta::before { color: var(--ink); }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--uv) var(--wash); }
@@ -43,10 +73,10 @@ body {
   font: 15px/1.45 var(--text);
   font-variant-numeric: tabular-nums;
 }
-::selection { background: var(--acid); color: var(--ink); }
-a { color: var(--uv); text-underline-offset: 3px; }
+::selection { background: var(--acid); color: var(--on-bright); }
+a { color: var(--link); text-underline-offset: 3px; }
 p, .slot-meta { text-wrap: pretty; }
-:focus-visible { outline: 3px solid var(--uv); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 input, button { font: inherit; color: inherit; }
 .display {
   font-family: var(--display);
@@ -94,6 +124,18 @@ input, button { font: inherit; color: inherit; }
 .topbar .brand { font-size: 26px; }
 .topbar .room-link { color: var(--acid); font-weight: 600; }
 .topbar .logout { margin-left: auto; }
+
+/* Theme switch: a bare icon beside Log out, quieter than the button next to it. */
+.topbar .theme-toggle { margin-left: auto; }
+.topbar .theme-toggle + .logout { margin-left: 0; }
+.theme-toggle {
+  display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  background: transparent; color: #fff; border: 0; border-radius: 0; cursor: pointer;
+}
+.theme-toggle:hover { background: var(--uv-deep); }
+.theme-toggle .icon { width: 18px; height: 18px; }
+.theme-toggle .icon-sun, :root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+:root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
 
 /* Notice: the last send problem. A warning, not an alarm. */
 .notice {
@@ -157,7 +199,7 @@ input, button { font: inherit; color: inherit; }
   border-bottom: 1px solid var(--rule);
 }
 .check:last-child { border-bottom: 0; }
-.check .tick { width: 18px; color: var(--uv); }
+.check .tick { width: 18px; color: var(--link); }
 .check .name { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .check.done .name { color: var(--ink-3); }
 /* Clear space around the irreversible action. */
@@ -240,7 +282,7 @@ tbody tr:hover td { background: var(--wash); }
   border: 1px solid var(--ink); text-decoration: none; vertical-align: 1px;
 }
 .badge:hover { background: var(--acid); }
-.bar { display: inline-block; width: min(220px, 60%); height: 8px; margin-right: 10px; background: #ebe8f0; vertical-align: middle; }
+.bar { display: inline-block; width: min(220px, 60%); height: 8px; margin-right: 10px; background: var(--track); vertical-align: middle; }
 .bar .fill { display: block; height: 100%; background: var(--uv); }
 .is-goal .bar .fill { background: var(--ink); }
 .chip-goal { padding: 2px 9px; background: var(--acid); border: 1px solid var(--ink); font-weight: 800; text-transform: uppercase; font-size: 12px; letter-spacing: 0.04em; }
@@ -251,6 +293,7 @@ tbody tr:hover td { background: var(--wash); }
 .confirm {
   width: min(460px, calc(100vw - 32px)); padding: 0;
   border: 2px solid var(--ink); border-radius: 0;
+  background: var(--paper); color: var(--ink);
   box-shadow: 8px 8px 0 var(--uv);
 }
 .confirm::backdrop { background: rgba(20, 20, 20, 0.55); }
@@ -267,7 +310,7 @@ tbody tr:hover td { background: var(--wash); }
 .login p { color: var(--ink-2); }
 .login form { display: grid; gap: 8px; margin-top: 18px; }
 .login label { font-weight: 700; }
-.login input { height: 46px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 0; }
+.login input { height: 46px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); }
 .login .btn-go { justify-self: start; margin-top: 10px; }
 
 /* Narrow screens: keep status and last seen, drop columns the phone can't hold. */
@@ -395,7 +438,7 @@ tbody tr:hover td { background: var(--wash); }
 
 /* Slot names open archipelago.gg's tracker for that slot: ink, underline on hover. */
 a.slot-name { color: var(--ink); text-decoration: none; }
-a.slot-name:hover { color: var(--uv); text-decoration: underline; text-decoration-thickness: 2px; }
+a.slot-name:hover { color: var(--link); text-decoration: underline; text-decoration-thickness: 2px; }
 .checks-sum a { font-weight: 700; }
 /* Hints: one collapsed strip per group, opened on demand. */
 .hints { margin: 0 0 10px; border: 2px solid var(--ink); background: var(--paper); }
@@ -423,7 +466,7 @@ a.slot-name:hover { color: var(--uv); text-decoration: underline; text-decoratio
 .hint-where { color: var(--ink-2); }
 .hint-where strong { color: var(--ink); font-weight: 600; }
 .hint-slot { font-weight: 600; }
-.hint-item.kind-progression { color: var(--uv); }
+.hint-item.kind-progression { color: var(--link); }
 .hint-item.kind-trap { color: var(--error); }
 .tag-priority, .tag-avoid { margin-left: auto; padding: 1px 7px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; border: 1.5px solid var(--ink); }
 .tag-priority { background: var(--acid); }
@@ -445,7 +488,7 @@ a.slot-name:hover { color: var(--uv); text-decoration: underline; text-decoratio
   border: 1.5px solid var(--ink); cursor: pointer;
 }
 .pin-me:hover { background: var(--wash); }
-.pin-me:focus-visible { outline: 3px solid var(--uv); outline-offset: 2px; }
+.pin-me:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 .pin-me[aria-pressed="true"] { background: var(--acid); }
 .group.is-mine .group-title .display { background: var(--acid); padding: 0 6px; margin-left: -6px; }
 
@@ -457,9 +500,10 @@ a.slot-name:hover { color: var(--uv); text-decoration: underline; text-decoratio
    --------------------------------------------------------------------------------------------- */
 .floor {
   --cat-w: clamp(64px, 7.5vw, 96px);
+  --ink: #141414; --paper: #ffffff;
   position: relative; isolation: isolate; overflow: hidden;
   padding: clamp(26px, 3.2vw, 44px) var(--gutter) clamp(22px, 2.6vw, 34px);
-  background: var(--ink); color: var(--paper);
+  background: var(--stage); color: var(--paper);
 }
 .floor-head { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; margin: 0 0 clamp(22px, 2.4vw, 30px); }
 .floor-count, .floor-pct { margin: 0; line-height: 0.95; }
