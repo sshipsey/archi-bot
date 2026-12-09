@@ -112,3 +112,46 @@ def test_web_failure_is_logged_and_discord_keeps_running(exc, caplog):
         asyncio.run(go())
     assert fake.finished and fake.closed
     assert any("Web server" in r.message for r in caplog.records)
+
+
+def _interaction(**perms):
+    from types import SimpleNamespace
+    import discord
+    return SimpleNamespace(channel_id=42, app_permissions=discord.Permissions(**perms))
+
+
+def _post_problem(interaction, channel=None, error=None):
+    from unittest.mock import AsyncMock
+    fetch = AsyncMock(side_effect=error) if error else AsyncMock(return_value=channel)
+    with patch.object(main.client, "fetch_channel", fetch):
+        return asyncio.run(main.post_problem(interaction))
+
+
+ALL = dict(view_channel=True, send_messages=True, send_messages_in_threads=True, attach_files=True)
+
+
+def test_post_problem_none_when_the_bot_can_post():
+    assert _post_problem(_interaction(**ALL), channel=object()) is None
+
+
+def test_post_problem_when_the_bot_cannot_see_the_channel():
+    from unittest.mock import Mock
+    import discord
+    forbidden = discord.Forbidden(Mock(status=403, reason="Forbidden"), {"code": 50001, "message": "Missing Access"})
+    assert _post_problem(_interaction(**ALL), error=forbidden) == main.CANT_SEE_CHANNEL
+
+
+def test_post_problem_names_missing_permissions():
+    msg = _post_problem(_interaction(view_channel=True), channel=object())
+    assert "**Send Messages**" in msg and "**Attach Files**" in msg
+    assert "View Channel" not in msg
+
+
+def test_post_problem_threads_need_send_in_threads():
+    from unittest.mock import MagicMock
+    import discord
+    thread = MagicMock(spec=discord.Thread)
+    perms = dict(ALL, send_messages_in_threads=False)
+    assert "Send Messages in Threads" in _post_problem(_interaction(**perms), channel=thread)
+    perms = dict(ALL, send_messages=False)
+    assert _post_problem(_interaction(**perms), channel=thread) is None
