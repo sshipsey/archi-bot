@@ -265,3 +265,10 @@ def test_ravecat_is_on_the_pages_and_always_animated():
         assert 'src="/static/ravecat.gif"' in html
         assert "prefers-reduced-motion" not in html  # dances for everyone, by the host's choice
     assert client.get("/static/ravecat.gif").headers["content-type"] == "image/gif"
+
+
+def test_slot_names_link_to_their_archipelago_tracker():
+    client = make_client(make_room())
+    html = client.get("/").text
+    assert 'href="https://archipelago.gg/tracker/tracker/0/3"' in html  # make_state's tracker id is "tracker"
+    assert 'href="https://archipelago.gg/tracker/tracker/0/1"' in client.get("/slot/1/checks").text

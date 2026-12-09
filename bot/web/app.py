@@ -206,6 +206,10 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
         except MembersUnavailable as e:
             return [], str(e)
 
+    def tracker_base(state) -> str | None:
+        """archipelago.gg's per-slot tracker page, minus the slot number (team 0 only)."""
+        return f"{cfg.ap_web_base.rstrip('/')}/tracker/{state.tracker_id}/0/" if state else None
+
     async def live_context(room: RoomHandle) -> dict:
         """What the auto-refreshed region shows: tracker age, admin error banner, table."""
         state = room.tracker.state
@@ -227,6 +231,7 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
         # Who plays each slot, for the real-life cards and the "last active" line.
         people_by_slot = {r.name: g.people for g in grouped or [] for r in g.rows if g.people}
         return dict(rows=rows, groups=grouped, people_by_slot=people_by_slot,
+                    tracker_base=tracker_base(state),
                     summary=summarize(rows, now) if rows is not None else None,
                     manual=[r for r in rows if r.is_manual] if rows is not None else [],
                     age=max(0, int(time.time() - state.updated_at)) if state else None,
@@ -248,7 +253,7 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
         if room is None:
             # Keep the refreshing wrapper, so the page recovers when the room comes back.
             return render(request, "_table.html", rows=None, groups=None, summary=None,
-                          manual=[], people_by_slot={}, age=None, stale=False, last_error=None,
+                          manual=[], people_by_slot={}, tracker_base=None, age=None, stale=False, last_error=None,
                           note=NEEDS_ROOM_LINK)
         return render(request, "_table.html", **await live_context(room))
 
@@ -268,7 +273,7 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
                    if r.slot == slot_id)
         if not row.is_manual:
             raise HTTPException(status_code=404)
-        return render(request, "_checks.html", slot=row,
+        return render(request, "_checks.html", slot=row, tracker_base=tracker_base(state),
                       checks=build_checks(state, names, slot_id),
                       disabled_reason=row.disabled_reason)
 
