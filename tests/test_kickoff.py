@@ -4,13 +4,19 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from bot import main
 from bot.config import load_config
-from bot.kickoff import KickoffStore, countdown_frames, go_frame, link_message, run_countdown
+from bot.kickoff import KickoffStore, countdown_frames, countdown_images, go_frame, link_message, run_countdown
 
 
 def test_countdown_runs_ten_to_one_then_go_with_a_line_each():
     frames = countdown_frames()
     assert [f.big for f in frames] == [str(n) for n in range(10, 0, -1)]
     assert all(f.line for f in frames) and go_frame().big == "GO!" and go_frame().image
+
+
+def test_prewarm_lists_each_gif_once_including_the_final_one():
+    urls = countdown_images()
+    assert len(urls) == len(set(urls)) >= 2 and go_frame().image in urls
+    assert all(u.startswith("https://") for u in urls)
 
 
 def test_run_countdown_spaces_frames_a_step_apart_and_corrects_for_slow_edits():
@@ -63,7 +69,8 @@ def _run_start(tmp_path, interaction, rooms, store_cfg):
          patch.object(main, "rooms", rooms), \
          patch.object(main, "load_store", lambda: store_cfg), \
          patch.object(main, "post_problem", AsyncMock(return_value=None)), \
-         patch.object(main, "run_countdown", instant):
+         patch.object(main, "run_countdown", instant), \
+         patch.object(main.asyncio, "sleep", AsyncMock()):
         asyncio.run(main.start.callback(interaction))
 
 
@@ -82,6 +89,8 @@ def test_start_fires_once_then_refuses_and_posts_the_site_link(tmp_path):
     first = _interaction()
     _run_start(tmp_path, first, {7: MagicMock()}, cfg)
     assert first.edit_original_response.await_count == 1
+    warm = first.followup.send.await_args_list[0]
+    assert warm.kwargs["ephemeral"] and len(warm.kwargs["embeds"]) >= 2   # the pre-warm, starter only
     assert "archipelago.shipsey.io" in first.followup.send.call_args.args[0]
     second = _interaction()
     _run_start(tmp_path, second, {7: MagicMock()}, cfg)
