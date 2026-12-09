@@ -289,6 +289,9 @@ tbody tr:hover td { background: var(--wash); }
 }
 .badge:hover { background: var(--acid); }
 .bar { display: inline-block; width: min(220px, 60%); height: 8px; margin-right: 10px; background: var(--track); vertical-align: middle; }
+/* Cut into ten steps, so a glance reads "about 60%". The mask cuts track and fill alike. */
+.bar { -webkit-mask: linear-gradient(to right, #000 calc(100% - 2px), transparent 0) 0 0 / 10% 100% repeat-x;
+       mask: linear-gradient(to right, #000 calc(100% - 2px), transparent 0) 0 0 / 10% 100% repeat-x; }
 .bar .fill { display: block; height: 100%; background: var(--uv); }
 .is-goal .bar .fill { background: var(--ink); }
 .chip-goal { padding: 2px 9px; background: var(--acid); border: 1px solid var(--ink); font-weight: 800; text-transform: uppercase; font-size: 12px; letter-spacing: 0.04em; }
@@ -334,7 +337,7 @@ tbody tr:hover td { background: var(--wash); }
   .c-game, .c-status, .c-seen { display: none; }
   .c-slot { width: auto; }
   .c-checks { width: 96px; text-align: right; }
-  .bar { display: block; width: 100%; margin: 0 0 4px; }
+  .bar { display: block; width: 100%; margin: 0 0 4px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1px), transparent 0); mask-image: linear-gradient(to right, #000 calc(100% - 1px), transparent 0); }
   .slot-meta { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--ink-3); }
   .is-goal .slot-meta::before { content: "Goal reached · "; color: var(--ink); font-weight: 700; }
   .irl-slot { flex-basis: 100%; max-width: none; }
@@ -534,6 +537,7 @@ a.slot-name:hover { color: var(--link); text-decoration: underline; text-decorat
 }
 @keyframes floor-beat { to { background-position: 51px 0; } }
 .floor-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, 0.28); }
+.floor-tick.is-half { background: rgba(255, 255, 255, 0.5); }
 
 /* The cat rides the leading edge like a slider handle, centred on the bar. */
 .floor-rider {
