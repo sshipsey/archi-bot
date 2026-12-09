@@ -54,7 +54,7 @@ def countdown_frames() -> list[Frame]:
         ("7", "Every item in the multiworld just woke up.", UV, GIF_WITCH),
         ("6", "The logic has been told. The logic is scared.", PINK, GIF_TRUCK),
         ("5", f"FIVE. Hold onto your sequence breaks. {r}{r}", ACID, GIF_HYPE),
-        ("4", "Four. Your slot names have never looked so good.", UV, GIF_MARIO),
+        ("4", "FOUR. Your slot names have never looked so good.", UV, GIF_MARIO),
         ("3", f"THREE. {r}{r}{r}", PINK, GIF_LETS_GO),
         ("2", "TWO. Nobody blink.", ACID, GIF_FESTIVAL),
         ("1", f"ONE. {r}{r}{r}{r}{r}", PINK, GIF_CROWD),
