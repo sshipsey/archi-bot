@@ -23,8 +23,9 @@ from bot.config import Config
 from bot.room import RoomHandle
 from bot.discord_members import MembersUnavailable
 from bot.web.groups import Group, GroupStore, groups_from_assignments
-from bot.web.views import (CheckRow, SlotRow, build_checks, build_overview, event_title,
-                           format_last_active, group_slots, summarize, utcnow)
+from bot.web.views import (CheckRow, SlotRow, attach_hints, build_checks, build_overview,
+                           event_title, format_last_active, group_slots, hint_rows, summarize,
+                           utcnow)
 
 log = logging.getLogger(__name__)
 
@@ -228,6 +229,9 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
         if any(g.discord for g in groups):
             people = {m.id: m for m in (await server_members(room))[0]}
         grouped = group_slots(rows, groups, people) if rows is not None else None
+        if grouped and state.hints:
+            attach_hints(grouped, hint_rows(state, getattr(room.watcher, "item_names", {}),
+                                            room.watcher.location_names))
         # Who plays each slot, for the real-life cards and the "last active" line.
         people_by_slot = {r.name: g.people for g in grouped or [] for r in g.rows if g.people}
         return dict(rows=rows, groups=grouped, people_by_slot=people_by_slot,

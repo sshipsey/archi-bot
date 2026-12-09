@@ -272,3 +272,12 @@ def test_slot_names_link_to_their_archipelago_tracker():
     html = client.get("/").text
     assert 'href="https://archipelago.gg/tracker/tracker/0/3"' in html  # make_state's tracker id is "tracker"
     assert 'href="https://archipelago.gg/tracker/tracker/0/1"' in client.get("/slot/1/checks").text
+
+
+def test_group_hints_panel_is_collapsed_and_lists_hints():
+    from bot.tracker import HintInfo
+    state = make_state()
+    state.hints = [HintInfo(3, 1, LOC, 500, False, "", 1, 30)]
+    html = make_client(make_room(state=state)).get("/").text
+    assert '<details class="hints" id="hints-1">' in html  # collapsed: no "open"
+    assert "335x1 Squat" in html and "priority" in html and "1</strong> to find" in html

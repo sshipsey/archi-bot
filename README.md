@@ -27,6 +27,8 @@ same player are grouped on the room page, and slots you leave blank go under Eve
 Groups are saved per room in `data/groups.json`, so a new room starts ungrouped.
 Below the slot table, **Discord players** links each group to the server members who play it
 (several for shared games, none for guests); the room page then shows their names and avatars.
+Each group also gets a collapsed **Hints** strip listing its unfound hints: items in the group's
+worlds to go and get, and its items waiting in other worlds, priority hints first.
 The bot reads the member list from Discord's API, which needs **Server Members Intent** switched
 on (Developer Portal → Bot → Privileged Gateway Intents). Nobody is messaged.
 

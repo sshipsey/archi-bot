@@ -5,7 +5,7 @@ import asyncio
 import logging
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from typing import Callable
@@ -41,6 +41,38 @@ class SlotInfo:
     last_activity: datetime | None
 
 
+@dataclass(frozen=True)
+class HintInfo:
+    """One hint: `item` (an id in the receiver's game) sits at `location` (an id in the
+    finder's game). Mirrors Archipelago's NetUtils.Hint."""
+    receiving: int
+    finding: int
+    location: int
+    item: int
+    found: bool
+    entrance: str = ""
+    item_flags: int = 0
+    status: int = 0      # HintStatus: 0 unspecified, 10 no priority, 20 avoid, 30 priority, 40 found
+
+
+def parse_hints(entries: list) -> list[HintInfo]:
+    """Team 0's hints from the tracker API, once each (a hint is listed under both players)."""
+    seen: dict[tuple, HintInfo] = {}
+    for entry in entries:
+        if not entry or entry.get("team") != 0:
+            continue
+        for h in entry.get("hints") or []:
+            try:
+                receiving, finding, location, item, found = h[:5]
+                extra = list(h[5:8]) + ["", 0, 0][len(h[5:8]):]
+                hint = HintInfo(int(receiving), int(finding), int(location), int(item), bool(found),
+                                str(extra[0] or ""), int(extra[1] or 0), int(extra[2] or 0))
+            except (TypeError, ValueError):
+                continue
+            seen.setdefault((hint.finding, hint.location, hint.receiving, hint.item), hint)
+    return list(seen.values())
+
+
 @dataclass
 class RoomState:
     room_id: str
@@ -49,6 +81,7 @@ class RoomState:
     slots: dict[int, SlotInfo]
     updated_at: float
     stale: bool = False
+    hints: list[HintInfo] = field(default_factory=list)
 
 
 def _parse_time(value: str | None) -> datetime | None:
@@ -134,7 +167,8 @@ class TrackerClient:
             )
         return RoomState(room_id=self._room_id, tracker_id=tracker_id,
                          port=int(status["last_port"]), slots=slots,
-                         updated_at=self._clock(), stale=False)
+                         updated_at=self._clock(), stale=False,
+                         hints=parse_hints(live.get("hints") or []))
 
     async def run(self, interval: float = 30.0) -> None:
         while True:

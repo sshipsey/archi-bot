@@ -402,3 +402,37 @@ tbody tr:hover td { background: var(--wash); }
 a.slot-name { color: var(--ink); text-decoration: none; }
 a.slot-name:hover { color: var(--uv); text-decoration: underline; text-decoration-thickness: 2px; }
 .checks-sum a { font-weight: 700; }
+/* Hints: one collapsed strip per group, opened on demand. */
+.hints { margin: 0 0 10px; border: 2px solid var(--ink); background: var(--paper); }
+.hints summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  padding: 8px 12px; cursor: pointer; list-style: none; font-weight: 600;
+}
+.hints summary::-webkit-details-marker { display: none; }
+.hints summary::before {
+  content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform 120ms ease-out;
+}
+.hints[open] summary::before { transform: rotate(45deg); }
+.hints summary:hover { background: var(--wash); }
+.hints-label { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 14px; padding: 2px 7px; background: var(--acid); border: 1.5px solid var(--ink); }
+.hint-counts { color: var(--ink-2); }
+.hint-counts strong { color: var(--ink); }
+.hints-body { border-top: 2px solid var(--ink); padding: 4px 12px 10px; }
+.hints h4 { margin: 12px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); }
+.hint-list { list-style: none; margin: 0; padding: 0; }
+.hint { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+.hint:last-child { border-bottom: 0; }
+.hint-what, .hint-where { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 5px; }
+.hint-where { color: var(--ink-2); }
+.hint-where strong { color: var(--ink); font-weight: 600; }
+.hint-slot { font-weight: 600; }
+.hint-item.kind-progression { color: var(--uv); }
+.hint-item.kind-trap { color: var(--error); }
+.tag-priority, .tag-avoid { margin-left: auto; padding: 1px 7px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; border: 1.5px solid var(--ink); }
+.tag-priority { background: var(--acid); }
+.tag-avoid { background: var(--wash); color: var(--ink-3); }
+.hint.is-avoid .hint-what { color: var(--ink-3); }
+.hints-found { margin: 8px 0 0; font-size: 13px; }
+.group-flat .hints { margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .hints summary::before { transition: none; } }

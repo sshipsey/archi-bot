@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from bot.admin import release_disabled_reason
 from bot.config import is_manual_game
-from bot.tracker import RoomState
+from bot.tracker import HintInfo, RoomState
 from bot.web.groups import Group
 
 GOAL_STATUS = 30
@@ -35,11 +35,40 @@ class SlotRow:
         return self.total - self.done
 
 
+HINT_AVOID, HINT_PRIORITY = 20, 30
+PROGRESSION, USEFUL, TRAP = 1, 2, 4
+
+
+@dataclass(frozen=True)
+class HintRow:
+    item: str
+    location: str
+    finder: str       # slot name whose world holds the item
+    receiver: str     # slot name the item is for
+    entrance: str
+    priority: bool
+    avoid: bool
+    kind: str         # "progression", "useful", "trap" or "" (filler)
+
+
+@dataclass
+class GroupHints:
+    """Unfound hints touching a group: items to go and get, and items waited on."""
+    to_find: list[HintRow] = field(default_factory=list)   # in the group's worlds
+    waiting: list[HintRow] = field(default_factory=list)   # the group's items, in others' worlds
+    found: int = 0
+
+    @property
+    def any(self) -> bool:
+        return bool(self.to_find or self.waiting)
+
+
 @dataclass
 class PlayerGroup:
     name: str | None  # None: the untitled list shown when no groups are set
     rows: list[SlotRow] = field(default_factory=list)
     people: list = field(default_factory=list)  # discord_members.Member, for linked users
+    hints: GroupHints = field(default_factory=GroupHints)
 
     @property
     def done(self) -> int:
@@ -156,6 +185,48 @@ def group_slots(rows: list[SlotRow], groups: list[Group],
     if rest:
         out.append(PlayerGroup(EVERYONE_ELSE, rest))
     return out
+
+
+def hint_rows(state: RoomState, item_names: dict[str, dict[int, str]],
+              location_names: dict[str, dict[int, str]]) -> list[tuple[HintInfo, HintRow, bool]]:
+    """Every hint with display names, and whether it's found (by the hint or the tracker)."""
+    out = []
+    for h in state.hints:
+        finder, receiver = state.slots.get(h.finding), state.slots.get(h.receiving)
+        if finder is None or receiver is None:
+            continue
+        found = h.found or h.location in finder.checked
+        kind = ("progression" if h.item_flags & PROGRESSION else "useful" if h.item_flags & USEFUL
+                else "trap" if h.item_flags & TRAP else "")
+        row = HintRow(
+            item=item_names.get(receiver.game, {}).get(h.item, f"Item {h.item}"),
+            location=location_names.get(finder.game, {}).get(h.location, f"Location {h.location}"),
+            finder=finder.name, receiver=receiver.name, entrance=h.entrance,
+            priority=h.status == HINT_PRIORITY, avoid=h.status == HINT_AVOID, kind=kind)
+        out.append((h, row, found))
+    return out
+
+
+def attach_hints(groups: list[PlayerGroup], hints: list[tuple[HintInfo, HintRow, bool]]) -> None:
+    """Give each group the hints that touch its slots, priority first."""
+    def order(r: HintRow):
+        return (not r.priority, r.avoid, r.kind != "progression", r.item.lower())
+    for g in groups:
+        names = {r.name for r in g.rows}
+        gh = GroupHints()
+        for _, row, found in hints:
+            mine_find, mine_get = row.finder in names, row.receiver in names
+            if not (mine_find or mine_get):
+                continue
+            if found:
+                gh.found += 1
+            elif mine_find:
+                gh.to_find.append(row)
+            else:
+                gh.waiting.append(row)
+        gh.to_find.sort(key=order)
+        gh.waiting.sort(key=order)
+        g.hints = gh
 
 
 def summarize(rows: list[SlotRow], now: datetime) -> RoomSummary:
