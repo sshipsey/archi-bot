@@ -13,6 +13,10 @@ def test_countdown_runs_ten_to_one_then_go_with_a_line_each():
     assert all(f.line for f in frames) and go_frame().big == "GO!" and go_frame().image
 
 
+def test_every_count_has_a_gif():
+    assert all(f.image for f in countdown_frames())
+
+
 def test_prewarm_lists_each_gif_once_including_the_final_one():
     urls = countdown_images()
     assert len(urls) == len(set(urls)) >= 2 and go_frame().image in urls
@@ -89,8 +93,9 @@ def test_start_fires_once_then_refuses_and_posts_the_site_link(tmp_path):
     first = _interaction()
     _run_start(tmp_path, first, {7: MagicMock()}, cfg)
     assert first.edit_original_response.await_count == 1
-    warm = first.followup.send.await_args_list[0]
-    assert warm.kwargs["ephemeral"] and len(warm.kwargs["embeds"]) >= 2   # the pre-warm, starter only
+    warms = [c for c in first.followup.send.await_args_list if c.kwargs.get("ephemeral")]
+    assert warms and all(len(c.kwargs["embeds"]) <= 10 for c in warms)   # pre-warm, starter only
+    assert sum(len(c.kwargs["embeds"]) for c in warms) == len(countdown_images()) == 11
     assert "archipelago.shipsey.io" in first.followup.send.call_args.args[0]
     second = _interaction()
     _run_start(tmp_path, second, {7: MagicMock()}, cfg)

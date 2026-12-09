@@ -230,11 +230,14 @@ async def start(interaction: discord.Interaction):
     # Pre-warm: show every gif once, to the starter only, so Discord has fetched and cached them
     # before the countdown reaches them. Best effort; the countdown goes ahead either way.
     try:
-        warm = await interaction.followup.send(
+        urls = countdown_images()
+        warmed = [await interaction.followup.send(   # Discord allows 10 embeds a message
             "Warming up the visuals…", ephemeral=True, wait=True,
-            embeds=[discord.Embed().set_image(url=u) for u in countdown_images()])
+            embeds=[discord.Embed().set_image(url=u) for u in urls[i:i + 6]])
+            for i in range(0, len(urls), 6)]
         await asyncio.sleep(PREWARM_SECS)
-        await warm.delete()
+        for msg in warmed:
+            await msg.delete()
     except discord.HTTPException:
         log.warning("gif pre-warm failed; counting down anyway", exc_info=True)
 
