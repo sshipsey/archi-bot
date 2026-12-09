@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from bot import main
 from bot.config import load_config
-from bot.kickoff import KickoffStore, countdown_frames, countdown_images, go_frame, link_message, run_countdown
+from bot.kickoff import KickoffStore, countdown_frames, go_frame, link_message, run_countdown
 
 
 def test_countdown_runs_ten_to_one_then_go_with_a_line_each():
@@ -15,12 +15,6 @@ def test_countdown_runs_ten_to_one_then_go_with_a_line_each():
 
 def test_every_count_has_a_gif():
     assert all(f.image for f in countdown_frames())
-
-
-def test_prewarm_lists_each_gif_once_including_the_final_one():
-    urls = countdown_images()
-    assert len(urls) == len(set(urls)) >= 2 and go_frame().image in urls
-    assert all(u.startswith("https://") for u in urls)
 
 
 def test_run_countdown_spaces_frames_a_step_apart_and_corrects_for_slow_edits():
@@ -63,7 +57,7 @@ def _interaction(manage=True, channel=7):
         channel_id=channel, user=SimpleNamespace(id=42),
         permissions=SimpleNamespace(manage_guild=manage),
         response=SimpleNamespace(send_message=AsyncMock()),
-        edit_original_response=AsyncMock(), followup=SimpleNamespace(send=AsyncMock()))
+        followup=SimpleNamespace(send=AsyncMock()))
 
 
 def _run_start(tmp_path, interaction, rooms, store_cfg):
@@ -92,10 +86,8 @@ def test_start_fires_once_then_refuses_and_posts_the_site_link(tmp_path):
     cfg = {"7": {"room_id": "AbC123"}}
     first = _interaction()
     _run_start(tmp_path, first, {7: MagicMock()}, cfg)
-    assert first.edit_original_response.await_count == 1
-    warms = [c for c in first.followup.send.await_args_list if c.kwargs.get("ephemeral")]
-    assert warms and all(len(c.kwargs["embeds"]) <= 10 for c in warms)   # pre-warm, starter only
-    assert sum(len(c.kwargs["embeds"]) for c in warms) == len(countdown_images()) == 11
+    sent = first.followup.send.await_args_list
+    assert len(sent) == 2 and sent[0].kwargs["embed"].description.startswith("# GO!")   # a message per frame
     assert "archipelago.shipsey.io" in first.followup.send.call_args.args[0]
     second = _interaction()
     _run_start(tmp_path, second, {7: MagicMock()}, cfg)

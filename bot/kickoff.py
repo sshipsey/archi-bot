@@ -75,14 +75,6 @@ def link_message(site_url: str, event: str) -> str:
 STEP_SECS = 3.0   # per count: slow enough for each frame's gif to load before the next
 
 
-PREWARM_SECS = 4.0   # head start for Discord to fetch the gifs, before the first count
-
-
-def countdown_images() -> list[str]:
-    """Every gif the countdown will show, in order, once each."""
-    return list(dict.fromkeys(f.image for f in [*countdown_frames(), go_frame()] if f.image))
-
-
 async def run_countdown(show: Callable[[Frame], Awaitable[None]], *, step: float = STEP_SECS,
                         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
                         now: Callable[[], float] = time.monotonic) -> None:

@@ -28,8 +28,7 @@ from .web.app import create_app
 from .web.groups import GroupStore
 from .web.views import event_title
 from .discord_members import MemberDirectory
-from .kickoff import (PREWARM_SECS, Frame, KickoffStore, countdown_images, link_message,
-                      run_countdown)
+from .kickoff import Frame, KickoffStore, link_message, run_countdown
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("httpx").setLevel(logging.WARNING)  # one INFO line per tracker poll
@@ -227,22 +226,8 @@ async def start(interaction: discord.Interaction):
         kickoffs.release(key)   # nothing went out, so let them try again
         raise
 
-    # Pre-warm: show every gif once, to the starter only, so Discord has fetched and cached them
-    # before the countdown reaches them. Best effort; the countdown goes ahead either way.
-    try:
-        urls = countdown_images()
-        warmed = [await interaction.followup.send(   # Discord allows 10 embeds a message
-            "Warming up the visuals…", ephemeral=True, wait=True,
-            embeds=[discord.Embed().set_image(url=u) for u in urls[i:i + 6]])
-            for i in range(0, len(urls), 6)]
-        await asyncio.sleep(PREWARM_SECS)
-        for msg in warmed:
-            await msg.delete()
-    except discord.HTTPException:
-        log.warning("gif pre-warm failed; counting down anyway", exc_info=True)
-
-    async def show(frame: Frame):
-        await interaction.edit_original_response(embed=frame_embed(frame))
+    async def show(frame: Frame):   # a message per count, so latecomers find them all in the history
+        await interaction.followup.send(embed=frame_embed(frame))
     try:
         await run_countdown(show)
     except discord.HTTPException:
