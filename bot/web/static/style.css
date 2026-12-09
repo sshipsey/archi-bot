@@ -289,9 +289,10 @@ tbody tr:hover td { background: var(--wash); }
 }
 .badge:hover { background: var(--acid); }
 .bar { display: inline-block; width: min(220px, 60%); height: 8px; margin-right: 10px; background: var(--track); vertical-align: middle; }
-/* Cut into ten steps, so a glance reads "about 60%". The mask cuts track and fill alike. */
-.bar { -webkit-mask: linear-gradient(to right, #000 calc(100% - 2px), transparent 0) 0 0 / 10% 100% repeat-x;
-       mask: linear-gradient(to right, #000 calc(100% - 2px), transparent 0) 0 0 / 10% 100% repeat-x; }
+/* Twelve segments, one per hint earned (a hint every 8%, so the twelve cover 96%): the bar is
+   full once every hint is earned, and each segment fills as its 8% is reached. Mask cuts track and fill. */
+.bar { -webkit-mask: linear-gradient(to right, #000 calc(100% - 2px), transparent 0) 0 0 / calc(100% / 12) 100% repeat-x;
+       mask: linear-gradient(to right, #000 calc(100% - 2px), transparent 0) 0 0 / calc(100% / 12) 100% repeat-x; }
 .bar .fill { display: block; height: 100%; background: var(--uv); }
 .is-goal .bar .fill { background: var(--ink); }
 .chip-goal { padding: 2px 9px; background: var(--acid); border: 1px solid var(--ink); font-weight: 800; text-transform: uppercase; font-size: 12px; letter-spacing: 0.04em; }
