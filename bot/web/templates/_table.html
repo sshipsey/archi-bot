@@ -160,7 +160,8 @@
           </td>
           <td class="c-game">{{ r.game }}</td>
           <td class="c-checks">
-            <span class="bar" aria-hidden="true"><span class="fill" style="width: {{ r.pct }}%"></span></span>
+            {%- set earned = ((r.done * 100 / r.total) // 8)|int if r.total else 0 %}
+            <span class="bar" aria-hidden="true" title="{{ [earned, 12]|min }} of 12 hints earned"><span class="fill" style="width: {{ [r.done * 100 / (r.total * 96 / 100), 100]|min if r.total else 0 }}%"></span></span>
             <span class="count">{{ r.done }}/{{ r.total }}</span>
           </td>
           <td class="c-status">{% if r.status == "goal" %}<span class="chip-goal">{{ ravecat("cat-goal") }}Goal</span>{% else %}<span class="status status-{{ r.status|replace(' ', '-') }}">{{ r.status }}</span>{% endif %}</td>
