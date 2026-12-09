@@ -191,6 +191,15 @@
         }
         btn.focus();
       });
+      // The dancefloor is redrawn every 30s, which would restart its animations. Pinning each
+      // one to the page's clock makes the redrawn bar continue exactly where the old one was.
+      function syncFloor() {
+        var floor = document.querySelector(".floor");
+        if (!floor || !floor.getAnimations) return;
+        floor.getAnimations({ subtree: true }).forEach(function (a) { a.startTime = 0; });
+      }
+      syncFloor();
+      body.addEventListener("htmx:afterSettle", syncFloor);
       applyMe(true);
       body.addEventListener("htmx:afterSwap", function () { applyMe(false); });
       body.addEventListener("htmx:afterSettle", function () { applyFilter(); syncToggles(); restoreHints(); });

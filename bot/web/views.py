@@ -253,6 +253,64 @@ def attach_hints(groups: list[PlayerGroup], hints: list[tuple[HintInfo, HintRow,
         g.hints = gh
 
 
+CAT_LOOP_SECS = 2.8          # ravecat.gif: 28 frames at 100ms
+CAT_SPEED_START, CAT_SPEED_END = 0.25, 5.0
+STAGES = ("Doors open", "Warming up", "Peak time", "Last tracks", "Lights up")
+
+
+@dataclass(frozen=True)
+class RoomProgress:
+    """The dancefloor bar: how far the whole room is, and how hard it should party."""
+    done: int
+    total: int
+
+    @property
+    def frac(self) -> float:
+        return min(1.0, self.done / self.total) if self.total else 0.0
+
+    @property
+    def complete(self) -> bool:
+        return self.total > 0 and self.done >= self.total
+
+    @property
+    def pct_label(self) -> str:
+        """One decimal, rounded down, so 99.96% never reads as 100%."""
+        if self.complete:
+            return "100"
+        tenths = self.done * 1000 // self.total if self.total else 0
+        return f"{tenths // 10}.{tenths % 10}"
+
+    @property
+    def width(self) -> str:
+        return f"{self.frac * 100:.3f}"
+
+    @property
+    def stage(self) -> int:
+        return 4 if self.complete else min(3, int(self.frac * 4))
+
+    @property
+    def stage_name(self) -> str:
+        return STAGES[self.stage]
+
+    @property
+    def cat_speed(self) -> float:
+        """0.25x at the first check, 5x at the last: exponential, so the end gets frantic."""
+        return CAT_SPEED_START * (CAT_SPEED_END / CAT_SPEED_START) ** self.frac
+
+    @property
+    def cat_secs(self) -> str:
+        return f"{CAT_LOOP_SECS / self.cat_speed:.3f}"
+
+    @property
+    def beat_secs(self) -> str:
+        """One stripe cycle on the bar: lazy at first, racing at the end."""
+        return f"{3.2 / (1 + 7 * self.frac):.3f}"
+
+    @property
+    def left(self) -> int:
+        return max(0, self.total - self.done)
+
+
 def summarize(rows: list[SlotRow], now: datetime) -> RoomSummary:
     active = [r for r in rows if r.last_activity is not None]
     last = max(active, key=lambda r: r.last_activity) if active else None

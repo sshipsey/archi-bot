@@ -281,3 +281,17 @@ def test_group_hints_panel_is_collapsed_and_lists_hints():
     html = make_client(make_room(state=state)).get("/").text
     assert '<details class="hints" id="hints-1">' in html  # collapsed: no "open"
     assert "335x1 Squat" in html and "priority" in html and "1</strong> to find" in html
+
+
+def test_dancefloor_bar_shows_room_progress_and_sets_the_cat_speed():
+    from bot.web.views import RoomProgress
+    html = make_client(make_room()).get("/").text
+    state = make_state()
+    done = sum(len(si.checked) for si in state.slots.values())
+    total = sum(si.total for si in state.slots.values())
+    pr = RoomProgress(done, total)
+    assert 'class="floor"' in html and f'data-stage="{pr.stage}"' in html
+    assert f'aria-valuenow="{done}"' in html and f'aria-valuemax="{total}"' in html
+    assert f"--cat-dur: {pr.cat_secs}s" in html and "ravecat-strip.webp" in html
+    assert "cat-sticker" not in html   # the bar's cat replaces the summary sticker
+    assert "checks done ·" not in html  # the old summary stat moved into the bar

@@ -33,11 +33,6 @@
         {%- if not s.started %}waiting for the first check{% elif s.real_life_left %}{{ s.real_life_left }} real-life check{{ "s" if s.real_life_left != 1 }} to go{% else %}all real-life checks sent{% endif -%}
       </span>
     </div>
-    {{ ravecat("cat-sticker", eager=True) }}
-    </div>
-    <div class="stat">
-      <span class="display stat-num">{{ "{:,}".format(s.done) }}<span class="stat-of"> / {{ "{:,}".format(s.total) }}</span></span>
-      <span class="stat-label">checks done · {{ s.pct }}%</span>
     </div>
     <div class="stat">
       <span class="display stat-num">{{ s.goals }}<span class="stat-of"> of {{ s.slots }}</span></span>
@@ -48,6 +43,33 @@
       {% else %}<span>Nobody's started yet.</span>{% endif %}
       {% if age is not none %}<span class="updated">tracker updated {{ age }}s ago{% if stale %} <abbr title="archipelago.gg hasn't refreshed this room's tracker lately, so numbers may be behind.">· stale</abbr>{% endif %}</span>{% endif %}
     </div>
+  </section>
+
+  {% set pr = progress %}
+  {# The dancefloor: the whole room's progress. Speeds come from the section's custom
+     properties; the page script keeps the animations in phase across the 30s refresh. #}
+  <section class="floor" data-stage="{{ pr.stage }}" aria-labelledby="floor-title"
+           style="--p: {{ '%.4f'|format(pr.frac) }}; --cat-dur: {{ pr.cat_secs }}s; --beat: {{ pr.beat_secs }}s;">
+    <div class="floor-lights" aria-hidden="true"><span></span><span></span></div>
+    <h2 id="floor-title" class="visually-hidden">Room progress</h2>
+    <div class="floor-head">
+      <p class="floor-count display"><span class="floor-done">{{ "{:,}".format(pr.done) }}</span><span class="floor-of"> / {{ "{:,}".format(pr.total) }} checks</span></p>
+      <p class="floor-pct display">{{ pr.pct_label }}<span>%</span></p>
+    </div>
+    <div class="floor-track" role="progressbar" aria-label="Checks done across the room"
+         aria-valuemin="0" aria-valuemax="{{ pr.total }}" aria-valuenow="{{ pr.done }}"
+         aria-valuetext="{{ '{:,}'.format(pr.done) }} of {{ '{:,}'.format(pr.total) }} checks, {{ pr.pct_label }}%">
+      <div class="floor-fill" style="width: {{ pr.width }}%"><div class="floor-stripes"></div></div>
+      <span class="floor-tick" style="left: 25%"></span><span class="floor-tick" style="left: 50%"></span><span class="floor-tick" style="left: 75%"></span>
+      <div class="floor-rider" style="--at: {{ pr.width }}%">
+        <span class="cat-run floor-cat" aria-hidden="true"><img src="/static/ravecat-strip.webp" alt="" width="4928" height="156" decoding="async"></span>
+      </div>
+      {% if pr.complete %}
+      <div class="floor-conga" aria-hidden="true">{% for i in range(5) %}<span class="cat-run" style="--i: {{ i }}"><img src="/static/ravecat-strip.webp" alt="" width="4928" height="156"></span>{% endfor %}</div>
+      {% endif %}
+    </div>
+    <p class="floor-stage"><strong class="display">{{ pr.stage_name }}</strong>
+      <span>{% if pr.complete %}Every check in the room is done. We did it.{% elif pr.done == 0 %}Waiting for the first check.{% else %}{{ "{:,}".format(pr.left) }} to go{% endif %}</span></p>
   </section>
 
   {% if manual %}
