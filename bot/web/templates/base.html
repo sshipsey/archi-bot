@@ -5,12 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#6b2bd9">
   <script>
-    // Everyone starts light; a saved dark choice is applied before anything draws, so it never
-    // flashes white.
+    // A saved choice wins; otherwise follow the system's light/dark setting. Applied before
+    // anything draws, so a dark page never flashes white.
     (function () {
       var t = null;
       try { t = localStorage.getItem("ship-archi:theme"); } catch (e) {}
-      document.documentElement.dataset.theme = t === "dark" ? "dark" : "light";
+      if (t !== "dark" && t !== "light") {
+        t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.dataset.theme = t;
     })();
   </script>
   <title>{% block title %}{{ event_title() }} · ship-archi{% endblock %}</title>
@@ -39,7 +42,7 @@
     (function () {
       var body = document.body;
 
-      // Dark mode switch: remembered on this device. Everyone starts on light.
+      // Dark mode switch: remembered on this device; until used, the system setting decides.
       var THEME_KEY = "ship-archi:theme";
       function syncThemeButtons() {
         var dark = document.documentElement.dataset.theme === "dark";

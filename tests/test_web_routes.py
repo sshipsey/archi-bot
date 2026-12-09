@@ -313,4 +313,4 @@ def test_dark_mode_switch_sits_in_every_header_and_theme_is_set_before_paint():
         assert html.count('class="theme-toggle"') == 1 and 'aria-label="Dark mode"' in html
         head = html.split("</head>")[0]
         assert "ship-archi:theme" in head and "documentElement.dataset.theme" in head
-        assert "prefers-color-scheme" not in html   # everyone starts light, whatever the system says
+        assert "prefers-color-scheme: dark" in head   # first visit follows the system setting

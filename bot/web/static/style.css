@@ -24,6 +24,8 @@
   --paper: #ffffff;
   --uv: #6b2bd9;
   --uv-deep: #4f1aa8;
+  --band: var(--uv);       /* the header band; sinks to a deeper indigo in dark mode */
+  --band-deep: var(--uv-deep);
   --acid: #e6ff3a;
   --pink: #ff2e93;
   --rule: #e4e1ea;
@@ -38,21 +40,25 @@
   --gutter: clamp(16px, 3.4vw, 48px);
 }
 
-/* Dark mode: the same flyer after dark. The page goes to a purple-black, text turns to lilac
-   white, and the bright fields (UV band, acid summary, chips, the pink send) stay as bright as
-   ever with dark type on them. Chosen with the switch in the header; everyone starts light. */
+/* Dark mode: the same flyer after dark, under a blacklight. The page goes to a deep violet-black,
+   text turns to lilac white, the header band sinks to a darker indigo of the same hue, and the
+   acid is muted to a lime so the bright fields stop glaring. Follows the system setting until
+   the switch in the header is used; that choice is remembered on this device. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #ece8f3;
-  --ink-2: #bdb5cc;
-  --ink-3: #958da7;
-  --paper: #131118;
-  --rule: #2b2633;
-  --wash: #1f1b27;
+  --ink: #ece6ff;
+  --ink-2: #bcb0e8;
+  --ink-3: #9186c4;
+  --paper: #0b0620;
+  --rule: #291a5a;
+  --wash: #150d36;
   --error: #ff7a8f;
-  --link: #b893ff;
-  --track: #2e2838;
-  --stage: #07060a;
+  --link: #ac90ff;
+  --track: #241758;
+  --stage: #05030f;
+  --acid: #c9d86a;
+  --band: #2b1773;
+  --band-deep: #1f1055;
 }
 /* Fields that stay bright keep the light theme's dark ink inside them. */
 :root[data-theme="dark"] :is(.topbar, .summary) { --ink: #141414; --ink-2: #4a4458; --ink-3: #6b6578; }
@@ -113,13 +119,13 @@ input, button { font: inherit; color: inherit; }
 }
 .btn-ghost:hover { background: var(--wash); }
 .btn-line { color: #fff; min-height: 36px; padding: 5px 14px; }
-.btn-line:hover { background: var(--uv-deep); }
+.btn-line:hover { background: var(--band-deep); }
 
 /* Header band */
 .topbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px;
   min-height: 64px; padding: 10px var(--gutter);
-  background: var(--uv); color: #fff;
+  background: var(--band); color: #fff;
 }
 .topbar .brand { font-size: 26px; }
 .topbar .room-link { color: var(--acid); font-weight: 600; }
@@ -132,7 +138,7 @@ input, button { font: inherit; color: inherit; }
   display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0;
   background: transparent; color: #fff; border: 0; border-radius: 0; cursor: pointer;
 }
-.theme-toggle:hover { background: var(--uv-deep); }
+.theme-toggle:hover { background: var(--band-deep); }
 .theme-toggle .icon { width: 18px; height: 18px; }
 .theme-toggle .icon-sun, :root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
 :root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
