@@ -16,6 +16,7 @@ class Config:
     ap_web_base: str = "https://archipelago.gg"
     web_cookie_secure: bool = True
     web_admin_password: str | None = None
+    site_url: str = "https://archipelago.shipsey.io"   # where /start sends everyone
 
 
 def _get(env: Mapping[str, str], key: str) -> str | None:
@@ -47,6 +48,7 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         ap_web_base=_get(env, "AP_WEB_BASE") or "https://archipelago.gg",
         web_cookie_secure=_parse_bool(_get(env, "WEB_COOKIE_SECURE"), default=True),
         web_admin_password=_get(env, "WEB_ADMIN_PASSWORD"),
+        site_url=(_get(env, "SITE_URL") or "https://archipelago.shipsey.io").rstrip("/"),
     )
 
 
