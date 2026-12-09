@@ -136,3 +136,20 @@ def test_event_title_names_the_season_and_its_starting_year():
         date(2027, 7, 4): "SGDR 2027",
     }
     assert {d: event_title(d) for d in cases} == cases
+
+
+def test_room_progress_speeds_the_cat_up_from_quarter_to_five_times():
+    from bot.web.views import RoomProgress
+    start, mid, end = RoomProgress(0, 1000), RoomProgress(500, 1000), RoomProgress(1000, 1000)
+    assert round(start.cat_speed, 3) == 0.25 and round(end.cat_speed, 3) == 5.0
+    assert 0.25 < mid.cat_speed < 2.0                       # exponential: most of the speed-up is late
+    assert start.cat_secs == "11.200" and end.cat_secs == "0.560"
+    assert [RoomProgress(d, 1000).stage for d in (0, 249, 250, 500, 999, 1000)] == [0, 0, 1, 2, 3, 4]
+    assert end.stage_name == "Lights up" and end.complete and end.left == 0
+
+
+def test_room_progress_never_shows_100_early():
+    from bot.web.views import RoomProgress
+    assert RoomProgress(17586, 17587).pct_label == "99.9"
+    assert RoomProgress(5585, 17587).pct_label == "31.7"
+    assert RoomProgress(0, 0).pct_label == "0.0" and RoomProgress(0, 0).stage == 0

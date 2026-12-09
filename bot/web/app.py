@@ -23,7 +23,7 @@ from bot.config import Config
 from bot.room import RoomHandle
 from bot.discord_members import MembersUnavailable
 from bot.web.groups import Group, GroupStore, groups_from_assignments
-from bot.web.views import (CheckRow, SlotRow, attach_hints, build_checks, build_overview,
+from bot.web.views import (CheckRow, RoomProgress, SlotRow, attach_hints, build_checks, build_overview,
                            event_title, format_last_active, group_slots, hint_rows, summarize,
                            utcnow)
 
@@ -234,9 +234,11 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
                                             room.watcher.location_names))
         # Who plays each slot, for the real-life cards and the "last active" line.
         people_by_slot = {r.name: g.people for g in grouped or [] for r in g.rows if g.people}
+        summary = summarize(rows, now) if rows is not None else None
         return dict(rows=rows, groups=grouped, people_by_slot=people_by_slot,
                     tracker_base=tracker_base(state),
-                    summary=summarize(rows, now) if rows is not None else None,
+                    summary=summary,
+                    progress=RoomProgress(summary.done, summary.total) if summary else None,
                     manual=[r for r in rows if r.is_manual] if rows is not None else [],
                     age=max(0, int(time.time() - state.updated_at)) if state else None,
                     stale=bool(state and state.stale), last_error=last_error)
