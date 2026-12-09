@@ -1,15 +1,18 @@
 """View models for the overview table and a manual slot's check list."""
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime, timezone
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 
 from bot.admin import release_disabled_reason
 from bot.config import is_manual_game
 from bot.tracker import RoomState
 
 GOAL_STATUS = 30
-WAITING_FOR_CONNECTION = "Waiting for room connection — release disabled"
+IDLE_AFTER = timedelta(hours=24)
+EVERYONE_ELSE = "Everyone else"
+WAITING_FOR_CONNECTION = ("Waiting for the bot to connect to the room. "
+                          "Sending checks will work once it has.")
 
 
 @dataclass(frozen=True)
@@ -24,6 +27,48 @@ class SlotRow:
     last_active: str
     is_manual: bool
     disabled_reason: str | None
+    last_activity: datetime | None = None
+
+    @property
+    def remaining(self) -> int:
+        return self.total - self.done
+
+
+@dataclass
+class PlayerGroup:
+    name: str
+    rows: list[SlotRow] = field(default_factory=list)
+
+    @property
+    def done(self) -> int:
+        return sum(r.done for r in self.rows)
+
+    @property
+    def total(self) -> int:
+        return sum(r.total for r in self.rows)
+
+    @property
+    def goals(self) -> int:
+        return sum(r.status == "goal" for r in self.rows)
+
+
+@dataclass(frozen=True)
+class RoomSummary:
+    slots: int
+    done: int
+    total: int
+    goals: int
+    real_life_left: int
+    last_name: str | None
+    last_active: str | None
+
+    @property
+    def pct(self) -> int:
+        return self.done * 100 // self.total if self.total else 0
+
+    @property
+    def started(self) -> bool:
+        return self.done > 0 or self.last_name is not None
 
 
 @dataclass(frozen=True)
@@ -62,15 +107,51 @@ def build_overview(state: RoomState, location_names_by_game: dict[str, dict[int,
                                              manual_games)
         if slot.status == GOAL_STATUS:
             status = "goal"
+        elif slot.last_activity is None:
+            status = "not started"
         else:
-            status = "playing" if slot.last_activity else "not started"
+            status = "playing" if now - slot.last_activity < IDLE_AFTER else "idle"
         rows.append(SlotRow(
             slot=slot.slot, name=slot.name, game=slot.game, done=done, total=slot.total,
             pct=done * 100 // slot.total if slot.total else 0, status=status,
             last_active=format_last_active(slot.last_activity, now),
-            is_manual=manual, disabled_reason=reason))
-    rows.sort(key=lambda r: (r.status == "goal", -r.pct, r.name))
+            is_manual=manual, disabled_reason=reason, last_activity=slot.last_activity))
+    # A stable order, so rows don't jump around between refreshes.
+    rows.sort(key=lambda r: r.name.lower())
     return rows
+
+
+def player_of(slot_name: str) -> str | None:
+    """The player a slot belongs to, by the slot-naming convention Player_Game."""
+    head, sep, _ = slot_name.partition("_")
+    return head if sep and head else None
+
+
+def group_by_player(rows: list[SlotRow]) -> list[PlayerGroup]:
+    """Group slots under their player; players with a single slot go to Everyone else."""
+    groups: dict[str, PlayerGroup] = {}
+    for row in rows:
+        key = player_of(row.name) or EVERYONE_ELSE
+        groups.setdefault(key, PlayerGroup(key)).rows.append(row)
+    rest = groups.pop(EVERYONE_ELSE, PlayerGroup(EVERYONE_ELSE))
+    for key in [k for k, g in groups.items() if len(g.rows) < 2]:
+        rest.rows.extend(groups.pop(key).rows)
+    ordered = sorted(groups.values(), key=lambda g: g.name.lower())
+    if rest.rows:
+        rest.rows.sort(key=lambda r: r.name.lower())
+        ordered.append(rest)
+    return ordered
+
+
+def summarize(rows: list[SlotRow], now: datetime) -> RoomSummary:
+    active = [r for r in rows if r.last_activity is not None]
+    last = max(active, key=lambda r: r.last_activity) if active else None
+    return RoomSummary(
+        slots=len(rows), done=sum(r.done for r in rows), total=sum(r.total for r in rows),
+        goals=sum(r.status == "goal" for r in rows),
+        real_life_left=sum(r.remaining for r in rows if r.is_manual),
+        last_name=last.name if last else None,
+        last_active=format_last_active(last.last_activity, now) if last else None)
 
 
 def build_checks(state: RoomState, location_names_by_game: dict[str, dict[int, str]],

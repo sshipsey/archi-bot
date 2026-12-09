@@ -59,7 +59,7 @@ def test_overview_lists_slots():
     r = make_client(make_room()).get("/")
     assert r.status_code == 200
     assert "Ship_IRL" in r.text and "1/13" in r.text
-    assert r.text.count('class="badge">manual') == 2
+    assert r.text.count('class="badge"') == 2
     assert "tracker updated 12s ago" in r.text
 
 
@@ -102,7 +102,7 @@ def test_checks_partial_has_release_buttons_with_confirm():
     for loc, name in SHIP.items():
         if loc == 187641002:
             continue
-        assert (f'hx-confirm="Release {name} for Ship_IRL? Its item will be sent to another '
+        assert (f'hx-confirm="Send {name} for Ship_IRL? Its item goes to another '
                 "player right away. This can't be undone.\"") in r.text
 
 
@@ -110,14 +110,15 @@ def test_release_success_row():
     admin = FakeAdmin()
     r = make_client(make_room(admin)).post("/release", data={"slot_id": 1, "location_id": LOC})
     assert admin.calls == [(1, LOC)]
-    assert "✓" in r.text and "sent" in r.text
+    assert 'class="check done just-sent"' in r.text
+    assert "sent!" in r.text and "Sent 335x1 Squat for Ship_IRL." in r.text
     assert "hx-post" not in r.text
 
 
 def test_release_failure_row_shows_message_escaped():
     admin = FakeAdmin(ReleaseResult(False, "<b>x</b> is logged in as admin…"))
     r = make_client(make_room(admin)).post("/release", data={"slot_id": 1, "location_id": LOC})
-    assert "&lt;b&gt;" in r.text and "<b>x</b>" not in r.text
+    assert "Not sent: &lt;b&gt;" in r.text and "<b>x</b>" not in r.text
     assert 'hx-post="/release"' in r.text
 
 
@@ -126,10 +127,10 @@ def test_release_already_checked_renders_checked_row():
     admin = FakeAdmin(ReleaseResult(False, msg))
     r = make_client(make_room(admin)).post("/release",
                                            data={"slot_id": 1, "location_id": 187641002})
-    assert "✓" in r.text and 'class="check done"' in r.text
+    assert 'class="check done"' in r.text
     assert msg in r.text
     assert "hx-post" not in r.text
-    assert '<span class="sent">' not in r.text
+    assert "sent!" not in r.text
 
 
 def test_release_rejects_non_integer_ids():
@@ -141,17 +142,21 @@ def test_release_rejects_non_integer_ids():
 
 
 def test_release_requires_csrf():
-    client = make_client(make_room())
+    admin = FakeAdmin()
+    client = make_client(make_room(admin))
     del client.headers["X-CSRF-Token"]
-    assert client.post("/release", data={"slot_id": 1, "location_id": LOC}).status_code == 403
+    r = client.post("/release", data={"slot_id": 1, "location_id": LOC},
+                    headers={"HX-Request": "true"})
+    assert r.status_code == 403 and r.headers["HX-Redirect"] == "/login?expired=1"
+    assert admin.calls == []
 
 
 def test_last_error_banner():
     admin = FakeAdmin()
     admin.last_error = ("Server password rejected (Password incorrect).", 1_700_000_000.0)
     r = make_client(make_room(admin)).get("/")
-    assert "Server password rejected (Password incorrect)." in r.text
-    assert re.search(r"\(\d\d:\d\d\)", r.text)
+    assert "Sending is off: the room rejected ship-archi" in r.text
+    assert re.search(r"\((\d+[mhd] ago|just now)\)", r.text)
 
 
 def test_host_port_mode_message():
@@ -188,8 +193,8 @@ def test_table_partial():
 def test_checks_before_room_connection_shows_waiting():
     r = make_client(make_room(names={})).get("/slot/1/checks")
     assert r.status_code == 200
-    assert "Waiting for room connection — release disabled" in r.text
-    assert "Location set mismatch" not in r.text
+    assert "Waiting for the bot to connect to the room." in r.text
+    assert "match the room" not in r.text
     assert "hx-post" not in r.text
 
 
@@ -200,15 +205,16 @@ def test_checks_for_non_manual_slot_is_404():
 def test_name_with_apostrophe_escaped():
     names = {**NAMES, "Ship IRL Manual": {**SHIP, LOC: "The Princess's Secret Slide"}}
     r = make_client(make_room(names=names)).get("/slot/1/checks")
-    assert 'hx-confirm="Release The Princess&#39;s Secret Slide for Ship_IRL?' in r.text
+    assert 'hx-confirm="Send The Princess&#39;s Secret Slide for Ship_IRL?' in r.text
 
 
 def test_table_partial_preserves_open_panels():
     r = make_client(make_room()).get("/partials/table")
     for slot in (1, 2):
-        assert f'id="row-checks-{slot}" class="checks-row" hx-preserve="true"' in r.text
+        assert f'id="panel-{slot}" class="irl-panel" hx-preserve="true"' in r.text
         assert f'id="expand-{slot}"' in r.text
-    assert 'id="row-checks-3"' not in r.text
+    assert 'id="panel-3"' not in r.text
+    assert 'id="find"' in r.text and 'hx-preserve="true"' in r.text
 
 
 def test_table_partial_refreshes_header_and_banner():
@@ -217,5 +223,26 @@ def test_table_partial_refreshes_header_and_banner():
     state = make_state()
     state.stale = True
     r = make_client(make_room(admin, state=state)).get("/partials/table")
-    assert "Server password rejected (Password incorrect)." in r.text
+    assert "Sending is off: the room rejected ship-archi" in r.text
     assert "tracker updated" in r.text and "· stale" in r.text
+
+
+def test_table_partial_without_room_keeps_refreshing():
+    r = make_client(None).get("/partials/table")
+    assert r.status_code == 200
+    assert 'hx-trigger="every 30s"' in r.text
+    assert "web UI needs an archipelago.gg room link" in r.text
+
+
+def test_checks_before_tracker_loads_keeps_polling():
+    r = make_client(make_room(state=None)).get("/slot/1/checks")
+    assert r.status_code == 200
+    assert "The tracker isn't loaded yet." in r.text or "The tracker isn&#39;t loaded yet." in r.text
+    assert "every 30s" in r.text
+
+
+def test_overview_summary_and_groups():
+    r = make_client(make_room()).get("/")
+    assert "3 worlds" in r.text and "goals reached" in r.text
+    assert "Real-life checks" in r.text
+    assert "Everyone else" in r.text

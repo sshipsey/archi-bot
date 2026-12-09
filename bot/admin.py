@@ -26,6 +26,8 @@ REPLY_TIMEOUT_S = 10
 NOT_CONNECTED = "Bot is not connected to the room."
 TRACKER_NOT_LOADED = "Tracker data not loaded yet — try again in a moment."
 NO_PASSWORD = "AP_SERVER_PASSWORD is not set."
+LOCATION_MISMATCH = ("This slot's checks don't match the room's data, so sending is off."
+                     " Ask the host to restart the bot.")
 PASSWORD_REJECTED = "Server password rejected (Password incorrect)."
 ADMIN_DISABLED = "Remote administration is disabled on this room (no server password)."
 SESSION_TAKEN = "Admin session was taken by someone else during the release; nothing was sent."
@@ -59,7 +61,7 @@ def release_disabled_reason(
     if not is_manual_game(slot.game, manual_games):
         return f"{slot.name} is not a manual slot."
     if len(location_names) != slot.total:
-        return "Location set mismatch — release disabled"
+        return LOCATION_MISMATCH
     if _BAD_NAME_RE.search(slot.name):
         return f"Can't release for {slot.name}: player name contains spaces or quotes."
     return None

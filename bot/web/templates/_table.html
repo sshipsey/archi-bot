@@ -1,50 +1,104 @@
+{% macro icon(name) -%}
+{%- if name == "chevron" -%}
+<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg>
+{%- elif name == "warn" -%}
+<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 6v3.6M8 11.2v1.3" stroke="currentColor" stroke-width="1.8"/></svg>
+{%- endif -%}
+{%- endmacro %}
 <div id="live" hx-get="/partials/table" hx-trigger="every 30s" hx-swap="outerHTML">
-  <div class="meta">
-    {% if age is not none %}tracker updated {{ age }}s ago{% if stale %} · stale{% endif %}{% endif %}
-  </div>
   {% if last_error %}
-  <p class="banner">{{ last_error[0] }} ({{ last_error[1] }})</p>
+  <p class="notice" role="status">{{ icon("warn") }}<span><strong>Last send problem</strong> ({{ last_error[1] }}): {{ last_error[0] }}</span></p>
   {% endif %}
-  {% if rows is none %}
-  <p class="note">Loading tracker data…</p>
+
+  {% if note %}
+  <p class="empty">{{ note }}</p>
+  {% elif rows is none %}
+  <p class="empty">Loading tracker data… ship-archi is still reading the room.</p>
   {% else %}
-  <div class="table-wrap">
+  {% set s = summary %}
+  <section class="summary" aria-label="Room summary">
+    <div class="bill">
+      <span class="display bill-worlds">{{ s.slots }} worlds</span>
+      <span class="display bill-sub">
+        {%- if not s.started %}waiting for the first check{% elif s.real_life_left %}{{ s.real_life_left }} real-life check{{ "s" if s.real_life_left != 1 }} to go{% else %}all real-life checks sent{% endif -%}
+      </span>
+    </div>
+    <div class="stat">
+      <span class="display stat-num">{{ "{:,}".format(s.done) }}<span class="stat-of"> / {{ "{:,}".format(s.total) }}</span></span>
+      <span class="stat-label">checks done · {{ s.pct }}%</span>
+    </div>
+    <div class="stat">
+      <span class="display stat-num">{{ s.goals }}<span class="stat-of"> of {{ s.slots }}</span></span>
+      <span class="stat-label">goals reached</span>
+    </div>
+    <div class="pulse">
+      {% if s.last_name %}<span>Last active</span><strong>{{ s.last_name }}</strong><span>{{ s.last_active }}</span>
+      {% else %}<span>Nobody's started yet.</span>{% endif %}
+      {% if age is not none %}<span class="updated">tracker updated {{ age }}s ago{% if stale %} <abbr title="archipelago.gg hasn't refreshed this room's tracker lately, so numbers may be behind.">· stale</abbr>{% endif %}</span>{% endif %}
+    </div>
+  </section>
+
+  {% if manual %}
+  <section class="irl" aria-labelledby="irl-title">
+    <div class="irl-head">
+      <h2 id="irl-title" class="display">Real-life checks</h2>
+      <p>Finished something IRL? Open your slot and send the check.</p>
+    </div>
+    <div class="irl-list">
+      {% for r in manual %}
+      <div class="irl-slot" id="irl-{{ r.slot }}">
+        <button type="button" class="irl-toggle" id="expand-{{ r.slot }}" aria-expanded="false"
+                aria-controls="panel-{{ r.slot }}" data-src="/slot/{{ r.slot }}/checks">
+          <span class="irl-name">{{ r.name }}</span>
+          <span class="irl-count">{{ r.done }}/{{ r.total }}</span>
+          <span class="irl-left">{% if r.disabled_reason %}sending off{% elif r.remaining %}{{ r.remaining }} to go{% else %}all sent{% endif %}</span>
+          {{ icon("chevron") }}
+        </button>
+        <div id="panel-{{ r.slot }}" class="irl-panel" hx-preserve="true" role="region"
+             aria-label="Checks for {{ r.name }}" hidden><p class="muted">Loading checks…</p></div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="find-bar">
+    <label class="visually-hidden" for="find">Find a player or game</label>
+    <input id="find" type="search" placeholder="Find a player or game…" autocomplete="off" hx-preserve="true">
+    <span class="muted">{{ s.slots }} slots · {{ groups|length }} groups</span>
+  </div>
+  <p id="find-none" class="empty" hidden>No player or game matches that.</p>
+
+  {% for g in groups %}
+  <section class="group" aria-labelledby="group-{{ loop.index }}">
+    <h3 id="group-{{ loop.index }}" class="group-title">
+      <span class="display">{{ g.name }}</span>
+      <span class="group-meta">{{ g.rows|length }} slot{{ "s" if g.rows|length != 1 }} · {{ "{:,}".format(g.done) }} / {{ "{:,}".format(g.total) }} checks{% if g.goals %} · {{ g.goals }} goal{{ "s" if g.goals != 1 }}{% endif %}</span>
+    </h3>
     <table>
       <thead>
-        <tr><th>Slot</th><th>Game</th><th>Checks</th><th>Status</th><th>Active</th></tr>
+        <tr><th scope="col">Slot</th><th scope="col">Game</th><th scope="col">Checks</th><th scope="col">Status</th><th scope="col">Last seen</th></tr>
       </thead>
       <tbody>
-      {% for r in rows %}
-        <tr>
-          <td>
-            {# The expand button and the checks row keep a stable id plus hx-preserve, so an
-               open panel (and any in-flight release) survives the periodic refresh. #}
-            {% if r.is_manual %}
-            <button type="button" class="expand" id="expand-{{ r.slot }}" hx-preserve="true"
-                    aria-label="Show checks for {{ r.name }}"
-                    hx-get="/slot/{{ r.slot }}/checks" hx-trigger="click once"
-                    hx-target="#checks-{{ r.slot }}" hx-swap="innerHTML"
-                    onclick="var e=document.getElementById('row-checks-{{ r.slot }}');e.hidden=!e.hidden;this.classList.toggle('open')">▸</button>
-            {% endif %}
-            {{ r.name }}
-            {% if r.is_manual %}<span class="badge">manual</span>{% endif %}
+      {% for r in g.rows %}
+        <tr data-find="{{ (r.name ~ ' ' ~ r.game)|lower }}"{% if r.status == "goal" %} class="is-goal"{% endif %}>
+          <td class="c-slot">
+            <span class="slot-name">{{ r.name }}</span>
+            {% if r.is_manual %}<a class="badge" href="#irl-{{ r.slot }}" title="Real-life goals: send these checks from Real-life checks at the top">manual</a>{% endif %}
+            <span class="slot-meta">{{ r.game }}{% if r.status != "goal" %} · {{ r.status }}{% endif %}{% if r.status != "not started" %} · {{ r.last_active }}{% endif %}</span>
           </td>
-          <td>{{ r.game }}</td>
-          <td>
-            <div class="bar"><div class="fill" style="width: {{ r.pct }}%"></div></div>
-            {{ r.done }}/{{ r.total }}
+          <td class="c-game">{{ r.game }}</td>
+          <td class="c-checks">
+            <span class="bar" aria-hidden="true"><span class="fill" style="width: {{ r.pct }}%"></span></span>
+            <span class="count">{{ r.done }}/{{ r.total }}</span>
           </td>
-          <td>{% if r.status == "goal" %}✓ goal{% else %}{{ r.status }}{% endif %}</td>
-          <td>{{ r.last_active }}</td>
+          <td class="c-status">{% if r.status == "goal" %}<span class="chip-goal">Goal</span>{% else %}<span class="status status-{{ r.status|replace(' ', '-') }}">{{ r.status }}</span>{% endif %}</td>
+          <td class="c-seen">{{ r.last_active }}</td>
         </tr>
-        {% if r.is_manual %}
-        <tr id="row-checks-{{ r.slot }}" class="checks-row" hx-preserve="true" hidden>
-          <td colspan="5" id="checks-{{ r.slot }}">Loading…</td>
-        </tr>
-        {% endif %}
       {% endfor %}
       </tbody>
     </table>
-  </div>
+  </section>
+  {% endfor %}
   {% endif %}
 </div>

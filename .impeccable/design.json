@@ -1,0 +1,388 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T00:00:00Z",
+  "title": "Design System: ship-archi",
+  "extensions": {
+    "colorMeta": {
+      "uv": {
+        "role": "primary",
+        "displayName": "UV Purple",
+        "canonical": "oklch(49.1% 0.239 291.6)",
+        "tonalRamp": [
+          "#110035",
+          "#2b0264",
+          "#491f96",
+          "#693acb",
+          "#8a58ff",
+          "#aa86ff",
+          "#ccb2ff",
+          "#f0ddff"
+        ]
+      },
+      "uv-deep": {
+        "role": "primary",
+        "displayName": "Deep UV",
+        "canonical": "oklch(39.9% 0.201 290.9)",
+        "tonalRamp": [
+          "#0f002f",
+          "#290f5a",
+          "#462a89",
+          "#6546bb",
+          "#8763ee",
+          "#a78eff",
+          "#cab7ff",
+          "#eee1ff"
+        ]
+      },
+      "acid": {
+        "role": "secondary",
+        "displayName": "Acid Yellow",
+        "canonical": "oklch(95.0% 0.204 117.0)",
+        "tonalRamp": [
+          "#0a0e00",
+          "#232a00",
+          "#3f4900",
+          "#5d6b00",
+          "#7c8e00",
+          "#9fb200",
+          "#c3d55b",
+          "#e8fa9a"
+        ]
+      },
+      "pink": {
+        "role": "tertiary",
+        "displayName": "Hot Pink",
+        "canonical": "oklch(66.5% 0.248 358.1)",
+        "tonalRamp": [
+          "#29000b",
+          "#550025",
+          "#840041",
+          "#b60061",
+          "#e90582",
+          "#ff5da4",
+          "#ff92c8",
+          "#ffc4ee"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(19.1% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Violet Slate",
+        "canonical": "oklch(40.1% 0.034 298.6)",
+        "tonalRamp": [
+          "#0c0a11",
+          "#26232e",
+          "#443f4e",
+          "#635e70",
+          "#857e94",
+          "#a7a1b5",
+          "#cbc6d7",
+          "#f0ecfb"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Dusk Grey",
+        "canonical": "oklch(51.9% 0.030 299.8)",
+        "tonalRamp": [
+          "#0c0a10",
+          "#26232d",
+          "#443f4c",
+          "#635e6e",
+          "#857f92",
+          "#a7a2b3",
+          "#cbc6d6",
+          "#f0ecf9"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "wash": {
+        "role": "neutral",
+        "displayName": "Lilac Wash",
+        "canonical": "oklch(96.7% 0.007 304.2)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#424144",
+          "#626064",
+          "#838186",
+          "#a6a4a8",
+          "#cac8cc",
+          "#efeef1"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline Lilac",
+        "canonical": "oklch(91.5% 0.013 301.3)",
+        "tonalRamp": [
+          "#0c0b0d",
+          "#262428",
+          "#434146",
+          "#626067",
+          "#838189",
+          "#a6a4ab",
+          "#cac8ce",
+          "#efedf3"
+        ]
+      },
+      "error": {
+        "role": "neutral",
+        "displayName": "Warning Red",
+        "canonical": "oklch(47.8% 0.193 23.6)",
+        "tonalRamp": [
+          "#270000",
+          "#500004",
+          "#7d0d18",
+          "#ad282e",
+          "#de4347",
+          "#fc7572",
+          "#ffa39d",
+          "#ffd0ca"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The summary's world count only."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Summary stat numerals; 'of N' suffix at 0.55em."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Player group names; section heads, brand, dialog and login headings use the same face at fixed sizes."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Rows, notes, dialog copy; tabular figures page-wide."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase table column heads and the GOAL chip."
+      }
+    },
+    "shadows": [
+      {
+        "name": "action-offset",
+        "value": "3px 3px 0 #141414",
+        "purpose": "Send button at rest; 4px on hover, 1px on press."
+      },
+      {
+        "name": "modal-offset",
+        "value": "8px 8px 0 #6b2bd9",
+        "purpose": "The confirm dialog only."
+      },
+      {
+        "name": "sent-stack",
+        "value": "3px 3px 0 #6b2bd9, 6px 6px 0 #e6ff3a",
+        "purpose": "The sent! tag."
+      },
+      {
+        "name": "sent-edge",
+        "value": "inset 6px 0 0 #ff2e93, inset 12px 0 0 #6b2bd9, inset 18px 0 0 #e6ff3a",
+        "purpose": "Left-edge bars on a just-sent check row."
+      },
+      {
+        "name": "focus-ring",
+        "value": "outline: 3px solid #6b2bd9; outline-offset: 2px",
+        "purpose": "Page-wide keyboard focus."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press",
+        "value": "90ms ease-out (transform, box-shadow)",
+        "purpose": "Send button lift and sink."
+      },
+      {
+        "name": "disclose",
+        "value": "120ms ease-out (transform)",
+        "purpose": "Chevron and disclosure rotation."
+      },
+      {
+        "name": "strobe",
+        "value": "700ms steps(4, end), once: acid, pink, UV, transparent",
+        "purpose": "Signature: a sent check row flashes once."
+      },
+      {
+        "name": "tag-pop",
+        "value": "520ms cubic-bezier(0.16, 1, 0.3, 1), once",
+        "purpose": "sent! tag scales in with its stacked offset."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "Strobe and pop off, transitions off; final state only."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "900px"
+      },
+      {
+        "name": "phone",
+        "value": "640px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Send Button",
+      "kind": "button",
+      "refersTo": "button-go",
+      "description": "The one irreversible action: send a real-life check. Also the confirm's Send it and the login submit.",
+      "html": "<button class=\"ds-btn-go\">Send check</button>",
+      "css": ".ds-btn-go{font-family:\"Segoe UI\",system-ui,-apple-system,Roboto,\"Helvetica Neue\",Arial,sans-serif;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 18px;background:var(--pink,#ff2e93);color:var(--ink,#141414);border:2px solid var(--ink,#141414);border-radius:0;font-size:15px;font-weight:800;letter-spacing:0.01em;box-shadow:3px 3px 0 var(--ink,#141414);cursor:pointer;transition:transform 90ms ease-out,box-shadow 90ms ease-out}.ds-btn-go:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink,#141414)}.ds-btn-go:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink,#141414)}.ds-btn-go:focus-visible{outline:3px solid var(--uv,#6b2bd9);outline-offset:2px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary choice beside a Send, e.g. the confirm's Not yet.",
+      "html": "<button class=\"ds-btn-ghost\">Not yet</button>",
+      "css": ".ds-btn-ghost{font-family:\"Segoe UI\",system-ui,-apple-system,Roboto,\"Helvetica Neue\",Arial,sans-serif;min-height:40px;padding:8px 18px;background:transparent;color:var(--ink,#141414);border:2px solid currentColor;border-radius:0;font-size:15px;font-weight:700;cursor:pointer}.ds-btn-ghost:hover{background:var(--wash,#f5f3f8)}.ds-btn-ghost:focus-visible{outline:3px solid var(--uv,#6b2bd9);outline-offset:2px}"
+    },
+    {
+      "name": "Header Band",
+      "kind": "nav",
+      "refersTo": "header-band",
+      "description": "UV band with the brand in display caps, the room link in acid, and a line button pushed right.",
+      "html": "<header class=\"ds-topbar\"><span class=\"ds-brand\">ship-archi</span><a class=\"ds-room\" href=\"#\">Room on archipelago.gg</a><button class=\"ds-btn-line\">Log out</button></header>",
+      "css": ".ds-topbar{font-family:\"Segoe UI\",system-ui,-apple-system,Roboto,\"Helvetica Neue\",Arial,sans-serif;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;min-height:64px;padding:10px 24px;background:var(--uv,#6b2bd9);color:#fff;font-size:15px}.ds-brand{font-family:\"Unbounded\",\"Archivo Black\",sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:-0.01em;line-height:1;font-size:26px}.ds-room{color:var(--acid,#e6ff3a);font-weight:600;text-underline-offset:3px}.ds-btn-line{margin-left:auto;min-height:36px;padding:5px 14px;background:transparent;color:#fff;border:2px solid currentColor;border-radius:0;font:inherit;font-weight:700;cursor:pointer}.ds-btn-line:hover{background:var(--uv-deep,#4f1aa8)}.ds-btn-line:focus-visible,.ds-room:focus-visible{outline:3px solid var(--acid,#e6ff3a);outline-offset:2px}"
+    },
+    {
+      "name": "Summary Field",
+      "kind": "custom",
+      "refersTo": "summary-field",
+      "description": "Acid field billing the room's standing, closed by a 6px ink rule.",
+      "html": "<section class=\"ds-summary\"><div class=\"ds-bill\"><span class=\"ds-worlds\">63 worlds</span><span class=\"ds-sub\">15 real-life checks to go</span></div><div class=\"ds-stat\"><span class=\"ds-num\">5,585<span class=\"ds-of\"> / 17,587</span></span><span class=\"ds-label\">checks done &middot; 31%</span></div></section>",
+      "css": ".ds-summary{font-family:\"Segoe UI\",system-ui,-apple-system,Roboto,\"Helvetica Neue\",Arial,sans-serif;display:flex;flex-wrap:wrap;align-items:flex-end;gap:24px 40px;padding:28px 24px 26px;background:var(--acid,#e6ff3a);color:var(--ink,#141414);border-bottom:6px solid var(--ink,#141414);font-variant-numeric:tabular-nums}.ds-bill{display:flex;flex-direction:column;gap:10px}.ds-worlds{font-family:\"Unbounded\",\"Archivo Black\",sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:-0.01em;line-height:1;font-size:56px;line-height:0.92;white-space:nowrap}.ds-sub{font-family:\"Unbounded\",\"Archivo Black\",sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:-0.01em;line-height:1;font-size:18px;line-height:1.15}.ds-stat{display:flex;flex-direction:column;gap:6px}.ds-num{font-family:\"Unbounded\",\"Archivo Black\",sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:-0.01em;line-height:1;font-size:36px;white-space:nowrap}.ds-of{font-size:0.55em}.ds-label{font-size:15px;font-weight:600}"
+    },
+    {
+      "name": "Find Input",
+      "kind": "input",
+      "refersTo": "input-text",
+      "description": "Square 2px-ink search field above the player groups.",
+      "html": "<input class=\"ds-input\" type=\"search\" placeholder=\"Find a player or game…\">",
+      "css": ".ds-input{font-family:\"Segoe UI\",system-ui,-apple-system,Roboto,\"Helvetica Neue\",Arial,sans-serif;width:min(380px,100%);height:44px;padding:0 14px;font-size:15px;color:var(--ink,#141414);background:var(--paper,#fff);border:2px solid var(--ink,#141414);border-radius:0}.ds-input::placeholder{color:var(--ink-3,#6b6578)}.ds-input:focus-visible{outline:3px solid var(--uv,#6b2bd9);outline-offset:2px}"
+    },
+    {
+      "name": "GOAL Chip",
+      "kind": "chip",
+      "refersTo": "chip-goal",
+      "description": "Status mark for a slot that reached its goal.",
+      "html": "<span class=\"ds-chip-goal\">Goal</span>",
+      "css": ".ds-chip-goal{font-family:\"Segoe UI\",system-ui,-apple-system,Roboto,\"Helvetica Neue\",Arial,sans-serif;display:inline-block;padding:2px 9px;background:var(--acid,#e6ff3a);color:var(--ink,#141414);border:1px solid var(--ink,#141414);font-size:12px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase}"
+    },
+    {
+      "name": "Real-life Tile",
+      "kind": "card",
+      "refersTo": "pill-count",
+      "description": "Outlined toggle tile for a manual slot: name, count, acid 'to go' pill, rotating chevron.",
+      "html": "<div class=\"ds-tile\"><button class=\"ds-toggle\" aria-expanded=\"false\"><span class=\"ds-name\">Ship_IRL</span><span class=\"ds-count\">5/13</span><span class=\"ds-pill\">8 to go</span><svg class=\"ds-chev\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path d=\"M6 3.5 10.5 8 6 12.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\"/></svg></button></div>",
+      "css": ".ds-tile{font-family:\"Segoe UI\",system-ui,-apple-system,Roboto,\"Helvetica Neue\",Arial,sans-serif;max-width:520px;border:2px solid var(--ink,#141414);background:var(--paper,#fff);color:var(--ink,#141414);font-size:15px;font-variant-numeric:tabular-nums}.ds-toggle{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 14px;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}.ds-toggle:hover{background:var(--wash,#f5f3f8)}.ds-toggle:focus-visible{outline:3px solid var(--uv,#6b2bd9);outline-offset:2px}.ds-name{font-weight:800;font-size:17px}.ds-count{color:var(--ink-2,#4a4458)}.ds-pill{margin-left:auto;padding:3px 10px;background:var(--acid,#e6ff3a);border:2px solid var(--ink,#141414);font-size:13px;font-weight:800;white-space:nowrap}.ds-chev{flex:none;transition:transform 120ms ease-out}.ds-toggle[aria-expanded=true] .ds-chev{transform:rotate(90deg)}"
+    },
+    {
+      "name": "Tracker Row",
+      "kind": "custom",
+      "refersTo": "progress-bar",
+      "description": "Calm table row: hairline, wash hover, flat UV progress bar with a tabular count.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Slot</th><th>Checks</th><th>Status</th></tr></thead><tbody><tr><td>Frank_HK</td><td><span class=\"ds-bar\"><span style=\"width:45%\"></span></span>317/706</td><td>playing</td></tr><tr class=\"ds-goal\"><td>Gure_Snap</td><td><span class=\"ds-bar\"><span style=\"width:100%\"></span></span>194/194</td><td>Goal</td></tr></tbody></table>",
+      "css": ".ds-table{font-family:\"Segoe UI\",system-ui,-apple-system,Roboto,\"Helvetica Neue\",Arial,sans-serif;width:100%;border-collapse:collapse;font-size:15px;color:var(--ink,#141414);font-variant-numeric:tabular-nums}.ds-table th{padding:6px 10px;text-align:left;font-size:12px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:var(--ink-3,#6b6578);border-bottom:2px solid var(--ink,#141414)}.ds-table td{height:42px;padding:6px 10px;border-bottom:1px solid var(--rule,#e4e1ea)}.ds-table tbody tr:hover td{background:var(--wash,#f5f3f8)}.ds-bar{display:inline-block;width:120px;height:8px;margin-right:10px;background:#ebe8f0;vertical-align:middle}.ds-bar span{display:block;height:100%;background:var(--uv,#6b2bd9)}.ds-goal .ds-bar span{background:var(--ink,#141414)}"
+    },
+    {
+      "name": "Sent Tag",
+      "kind": "custom",
+      "refersTo": "tag-sent",
+      "description": "Success mark on a just-sent check, with the stacked UV/acid offset.",
+      "html": "<span class=\"ds-tag-sent\">sent!</span>",
+      "css": ".ds-tag-sent{font-family:\"Segoe UI\",system-ui,-apple-system,Roboto,\"Helvetica Neue\",Arial,sans-serif;display:inline-block;padding:2px 9px;background:var(--pink,#ff2e93);color:var(--ink,#141414);font-size:15px;font-weight:800;box-shadow:3px 3px 0 var(--uv,#6b2bd9),6px 6px 0 var(--acid,#e6ff3a);animation:ds-pop 520ms cubic-bezier(0.16,1,0.3,1) 1}@keyframes ds-pop{0%{box-shadow:0 0 0 var(--uv,#6b2bd9),0 0 0 var(--acid,#e6ff3a);transform:scale(0.9)}60%{box-shadow:5px 5px 0 var(--uv,#6b2bd9),10px 10px 0 var(--acid,#e6ff3a);transform:scale(1.06)}100%{box-shadow:3px 3px 0 var(--uv,#6b2bd9),6px 6px 0 var(--acid,#e6ff3a);transform:scale(1)}}@media (prefers-reduced-motion:reduce){.ds-tag-sent{animation:none}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Tonight's Line-up",
+    "overview": "The room is billed like a 90s rave flyer. A UV purple header band, an acid yellow summary field closed by a heavy ink rule, and wide heavy display caps announce the room, each player's group, and the headline numbers the way a flyer bills its acts. Underneath, the data lives in a calm, standard tracker table on a white page: hairline rules, tabular figures, system sans. The flyer gives the page its voice; the table does the work.\n\nDensity is tracker density: 42px rows, five columns, every slot on one scrolling page grouped by player. Colour is loud in exactly two horizontal fields at the top and quiet everywhere else, so the eye lands on the room's standing first and then reads rows without noise. Hot pink is held back for the one irreversible action and its success. Everything is square-cornered, outlined in 2px ink, and lit by hard offset shadows only where something can be pressed or has just happened.\n\nThe page rejects the dark Discord-grey dashboard look that most trackers ship, and it stays light: one self-hosted display weight, no images, no build step.",
+    "keyCharacteristics": [
+      "White ground; colour concentrated in a purple band and an acid-yellow summary field.",
+      "Unbounded 800 uppercase for billing (brand, summary numerals, group names, section heads); system sans for everything read.",
+      "Square corners everywhere; 2px ink outlines on interactive and contained things.",
+      "Hard, unblurred offset shadows on action surfaces only.",
+      "Pink means \"send\": the action, its confirm, and its success tag.",
+      "One signature motion: a sent check strobes once."
+    ],
+    "rules": [
+      {
+        "name": "The Send Is Pink Rule",
+        "body": "Hot pink marks the irreversible send and its success, nothing else. If a new element turns pink, it must be sending something.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Fields Rule",
+        "body": "Saturated fills live in the header band and the summary field. Below the summary, colour appears only as small marks: bars, chips, pills, buttons.",
+        "section": "colors"
+      },
+      {
+        "name": "The Billing Rule",
+        "body": "The display face names things and shows headline numbers; it never sets a sentence, a row, or a button label.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Weight Rule",
+        "body": "Unbounded ships at 800 only, as one file per subset. Display hierarchy comes from size, never from a second weight.",
+        "section": "typography"
+      },
+      {
+        "name": "The Pressable Shadow Rule",
+        "body": "A hard offset shadow means \"this can be pressed\" or \"this just happened.\" Tables, tiles, inputs, and static containers stay flat.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep saturated fills to the UV band and the acid summary field; below them, use colour only in bars, chips, pills, and buttons.",
+      "**Do** set names and headline numbers in Unbounded 800 uppercase at -0.01em, and everything read in the system sans with tabular figures.",
+      "**Do** give interactive and contained elements square corners and a 2px ink outline.",
+      "**Do** put a hard offset shadow (3px ink) on the primary action and let it lift on hover and sink on press.",
+      "**Do** use the page-wide 3px UV focus outline at 2px offset.",
+      "**Do** honour reduced motion by showing the final state of the strobe and pop, with no transitions."
+    ],
+    "donts": [
+      "**Don't** use hot pink for anything that doesn't send a check or confirm one landed.",
+      "**Don't** round corners or blur shadows.",
+      "**Don't** put offset shadows on tables, tiles, inputs, or static containers.",
+      "**Don't** load a second display weight or set body copy, rows, or button labels in the display face.",
+      "**Don't** fill large areas with Warning Red; it is a text and icon colour."
+    ]
+  }
+}

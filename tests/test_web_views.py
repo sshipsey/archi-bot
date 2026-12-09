@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
 from bot.tracker import RoomState, SlotInfo
-from bot.web.views import build_checks, build_overview, format_last_active
+from bot.web.views import (EVERYONE_ELSE, WAITING_FOR_CONNECTION, build_checks, build_overview,
+                           format_last_active, group_by_player, summarize)
 
 SHIP_NAMES = [
     "245x1 Bench", "335x1 Squat", "430x1 Deadlift", "1000 Pound Club",
@@ -27,18 +28,18 @@ def make_state() -> RoomState:
 
 def test_overview_rows_and_sort():
     rows = build_overview(make_state(), NAMES, None, NOW)
-    assert [r.name for r in rows] == ["Ship_IRL", "Frank_IRL", "Link"]
-    ship, frank, link = rows
+    assert [r.name for r in rows] == ["Frank_IRL", "Link", "Ship_IRL"]
+    frank, link, ship = rows
     assert (ship.done, ship.total, ship.pct) == (1, 13, 7)
     assert ship.is_manual is True and ship.disabled_reason is None
-    assert ship.status == "playing" and frank.status == "not started"
+    assert ship.status == "idle" and frank.status == "not started"
     assert link.status == "goal" and link.is_manual is False
 
 
 def test_waiting_for_connection_reason_when_game_not_loaded():
     rows = {r.name: r for r in build_overview(make_state(), {}, None, NOW)}
-    assert rows["Ship_IRL"].disabled_reason == "Waiting for room connection — release disabled"
-    assert rows["Frank_IRL"].disabled_reason == "Waiting for room connection — release disabled"
+    assert rows["Ship_IRL"].disabled_reason == WAITING_FOR_CONNECTION
+    assert rows["Frank_IRL"].disabled_reason == WAITING_FOR_CONNECTION
     assert rows["Link"].disabled_reason is None
 
 
@@ -56,3 +57,40 @@ def test_build_checks_marks_checked():
     assert len(rows) == 13
     assert [r.name for r in rows] == SHIP_NAMES
     assert [r.location_id for r in rows if r.checked] == [187641002]
+
+
+def test_recent_activity_is_playing():
+    state = make_state()
+    state.slots[1].last_activity = NOW - timedelta(hours=2)
+    rows = {r.name: r for r in build_overview(state, NAMES, None, NOW)}
+    assert rows["Ship_IRL"].status == "playing"
+
+
+def test_group_by_player():
+    state = make_state()
+    state.slots[4] = SlotInfo(4, "Ship_Tunic", "TUNIC", 302, set(), 0, None)
+    state.slots[5] = SlotInfo(5, "CupnE", "Cuphead", 79, set(), 0, None)
+    groups = group_by_player(build_overview(state, NAMES, None, NOW))
+    assert [g.name for g in groups] == ["Ship", EVERYONE_ELSE]
+    assert [r.name for r in groups[0].rows] == ["Ship_IRL", "Ship_Tunic"]
+    # Single-slot players and names without a player prefix go to Everyone else.
+    assert [r.name for r in groups[1].rows] == ["CupnE", "Frank_IRL", "Link"]
+    assert (groups[0].done, groups[0].total) == (1, 315)
+
+
+def test_summarize():
+    s = summarize(build_overview(make_state(), NAMES, None, NOW), NOW)
+    assert (s.slots, s.done, s.total, s.goals) == (3, 217, 237, 1)
+    assert s.pct == 91
+    assert s.real_life_left == 12 + 8
+    assert (s.last_name, s.last_active) == ("Link", "1h ago")
+    assert s.started
+
+
+def test_summarize_before_the_run_starts():
+    state = make_state()
+    for slot in state.slots.values():
+        slot.checked = set()
+        slot.last_activity = None
+    s = summarize(build_overview(state, NAMES, None, NOW), NOW)
+    assert not s.started and s.last_name is None

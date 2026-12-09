@@ -71,20 +71,29 @@ def test_login_rate_limited():
     c = make_client()
     for _ in range(5):
         assert login(c, "nope").status_code == 200
-    assert login(c, "hunter2").status_code == 429
+    r = login(c, "hunter2")
+    assert r.status_code == 429
+    assert "Too many tries. Wait a minute, then try again." in r.text
 
 
 def test_login_requires_csrf():
     c = make_client()
     c.get("/login")
     r = c.post("/login", data={"password": "hunter2"})
-    assert r.status_code == 403
+    assert r.status_code == 303
+    assert r.headers["location"] == "/login?expired=1"
+    assert c.get("/").status_code == 303
+    assert "Your session expired. Log in again." in c.get("/login?expired=1").text
 
 
 def test_post_requires_csrf():
     c = make_client()
     login(c)
-    assert c.post("/logout").status_code == 403
+    r = c.post("/logout")
+    assert r.status_code == 303 and r.headers["location"] == "/login?expired=1"
+    assert c.get("/").status_code == 200  # still logged in: the logout didn't happen
+    r = c.post("/logout", headers={"HX-Request": "true"})
+    assert r.status_code == 403 and r.headers["HX-Redirect"] == "/login?expired=1"
 
 
 def test_logout_with_csrf_header_clears_session():

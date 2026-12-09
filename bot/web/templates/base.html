@@ -3,16 +3,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Archipelago{% endblock %}</title>
+  <title>{% block title %}ship-archi{% endblock %}</title>
+  <link rel="preload" href="/static/fonts/unbounded-800-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js"></script>
 </head>
 <body hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
   {% block content %}{% endblock %}
+
+  <dialog id="confirm" class="confirm" data-impeccable-ignore="hard-offset-shadow" aria-labelledby="confirm-title" aria-describedby="confirm-body">
+    <form method="dialog">
+      <h2 id="confirm-title" class="display">Send this check?</h2>
+      <p class="confirm-what"><strong id="confirm-check"></strong> for <span id="confirm-slot"></span></p>
+      <p id="confirm-body">Its item goes to another player right away. This can't be undone.</p>
+      <div class="confirm-actions">
+        <button value="cancel" class="btn-ghost" autofocus>Not yet</button>
+        <button value="send" class="btn-go">Send it</button>
+      </div>
+    </form>
+  </dialog>
+
   <script>
-    // htmx doesn't swap error responses or network failures; never let a release click
-    // look like nothing happened. The button is removed so the outcome is checked first.
     (function () {
+      var body = document.body;
+
+      // Sending a check is irreversible: confirm in our own dialog, naming what goes out.
+      var dialog = document.getElementById("confirm");
+      body.addEventListener("htmx:confirm", function (evt) {
+        var btn = evt.detail.elt;
+        if (!btn.matches || !btn.matches("button.release")) return;
+        evt.preventDefault();
+        if (!dialog || typeof dialog.showModal !== "function") {
+          if (window.confirm(evt.detail.question)) evt.detail.issueRequest(true);
+          return;
+        }
+        document.getElementById("confirm-check").textContent = btn.dataset.check;
+        document.getElementById("confirm-slot").textContent = btn.dataset.slot;
+        dialog.returnValue = "";
+        dialog.onclose = function () {
+          dialog.onclose = null;
+          if (dialog.returnValue === "send") evt.detail.issueRequest(true);
+          else btn.focus();
+        };
+        dialog.showModal();
+      });
+
+      // htmx doesn't swap error responses or network failures; never let a send
+      // look like nothing happened. The button is removed so the outcome is checked first.
       function releaseFailed(evt) {
         var btn = evt.detail.elt;
         if (!btn || !btn.matches || !btn.matches("button.release")) return;
@@ -22,13 +59,84 @@
         if (!msg) {
           msg = document.createElement("span");
           msg.className = "error";
+          msg.setAttribute("role", "alert");
           row.appendChild(msg);
         }
         msg.textContent = "Request failed — reload to see whether it was sent.";
         btn.remove();
       }
-      document.body.addEventListener("htmx:responseError", releaseFailed);
-      document.body.addEventListener("htmx:sendError", releaseFailed);
+      body.addEventListener("htmx:responseError", releaseFailed);
+      body.addEventListener("htmx:sendError", releaseFailed);
+
+      function panelFailed(evt) {
+        var panel = evt.detail.target;
+        if (!panel || !panel.classList || !panel.classList.contains("irl-panel")) return;
+        delete panel.dataset.loaded;
+        panel.innerHTML = '<p class="error" role="alert">Couldn&rsquo;t load these checks. Close and reopen to try again.</p>';
+      }
+      body.addEventListener("htmx:responseError", panelFailed);
+      body.addEventListener("htmx:sendError", panelFailed);
+
+      // Real-life check panels: open and close, load on first open. Panels keep
+      // their state across the 30s refresh (hx-preserve); the toggles are re-synced.
+      function syncToggles() {
+        document.querySelectorAll("button.irl-toggle").forEach(function (btn) {
+          var panel = document.getElementById(btn.getAttribute("aria-controls"));
+          var open = !!panel && !panel.hidden;
+          btn.setAttribute("aria-expanded", open ? "true" : "false");
+          btn.closest(".irl-slot").classList.toggle("is-open", open);
+        });
+      }
+      body.addEventListener("click", function (evt) {
+        var btn = evt.target.closest("button.irl-toggle");
+        if (!btn) return;
+        var panel = document.getElementById(btn.getAttribute("aria-controls"));
+        panel.hidden = !panel.hidden;
+        if (!panel.hidden && !panel.dataset.loaded) {
+          panel.dataset.loaded = "1";
+          htmx.ajax("GET", btn.dataset.src, { target: panel, swap: "innerHTML" });
+        }
+        syncToggles();
+      });
+
+      // An open panel refreshes itself, but not while a send is in flight or its
+      // result is still fresh on screen.
+      window.shipPanelIdle = function (el) {
+        var panel = el.closest(".irl-panel");
+        if (!panel || panel.hidden) return false;
+        if (el.querySelector(".htmx-request")) return false;
+        if (dialog && dialog.open) return false;
+        var sent = Number(el.dataset.lastSent || 0);
+        return Date.now() - sent > 20000;
+      };
+      body.addEventListener("htmx:afterSwap", function (evt) {
+        var row = evt.detail.elt;
+        if (row && row.matches && row.matches("li.just-sent")) {
+          var list = row.closest(".checks");
+          if (list) list.dataset.lastSent = String(Date.now());
+        }
+      });
+
+      // Find a player: filters the grouped tables; survives the 30s refresh.
+      var filter = document.getElementById("find");
+      function applyFilter() {
+        if (!filter) return;
+        var q = filter.value.trim().toLowerCase();
+        var shown = 0;
+        document.querySelectorAll(".group").forEach(function (group) {
+          var any = false;
+          group.querySelectorAll("tr[data-find]").forEach(function (tr) {
+            var hit = !q || tr.dataset.find.indexOf(q) !== -1;
+            tr.hidden = !hit;
+            if (hit) { any = true; shown++; }
+          });
+          group.hidden = !any;
+        });
+        var none = document.getElementById("find-none");
+        if (none) none.hidden = shown !== 0 || !q;
+      }
+      if (filter) filter.addEventListener("input", applyFilter);
+      body.addEventListener("htmx:afterSettle", function () { applyFilter(); syncToggles(); });
     })();
   </script>
 </body>
