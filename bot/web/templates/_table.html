@@ -1,5 +1,12 @@
 {% from "_ravecat.html" import ravecat %}
 {% from "_people.html" import avatars %}
+{% macro hint_item(h, side) -%}
+<li class="hint{% if h.priority %} is-priority{% endif %}{% if h.avoid %} is-avoid{% endif %}">
+  <span class="hint-what"><strong class="hint-item{% if h.kind %} kind-{{ h.kind }}{% endif %}">{{ h.item }}</strong> for {{ avatars(people_by_slot.get(h.receiver), "people-sm") }}<span class="hint-slot">{{ h.receiver }}</span></span>
+  <span class="hint-where">at <strong>{{ h.location }}</strong>{% if h.entrance %} ({{ h.entrance }}){% endif %} in {{ avatars(people_by_slot.get(h.finder), "people-sm") }}<span class="hint-slot">{{ h.finder }}</span></span>
+  {%- if h.priority %}<span class="tag-priority">priority</span>{% elif h.avoid %}<span class="tag-avoid">avoid</span>{% endif -%}
+</li>
+{%- endmacro %}
 {% macro icon(name) -%}
 {%- if name == "chevron" -%}
 <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg>
@@ -85,6 +92,34 @@
     </h3>
   {% else %}
   <section class="group group-flat" aria-label="All slots">
+  {% endif %}
+  {% set gh = g.hints %}
+  {% if gh.any %}
+  <details class="hints" id="hints-{{ loop.index }}">
+    <summary>
+      <span class="hints-label">Hints</span>
+      <span class="hint-counts">
+        {%- if gh.to_find %}<strong>{{ gh.to_find|length }}</strong> to find{% endif %}
+        {%- if gh.to_find and gh.waiting %} · {% endif %}
+        {%- if gh.waiting %}<strong>{{ gh.waiting|length }}</strong> waiting on others{% endif -%}
+      </span>
+    </summary>
+    <div class="hints-body">
+      {% if gh.to_find %}
+      <h4>In {{ "these worlds" if not g.name or g.name == "Everyone else" else g.name ~ "'s worlds" }}: go get these</h4>
+      <ul class="hint-list">
+        {% for h in gh.to_find %}{{ hint_item(h, "to_find") }}{% endfor %}
+      </ul>
+      {% endif %}
+      {% if gh.waiting %}
+      <h4>Waiting on others</h4>
+      <ul class="hint-list">
+        {% for h in gh.waiting %}{{ hint_item(h, "waiting") }}{% endfor %}
+      </ul>
+      {% endif %}
+      {% if gh.found %}<p class="muted hints-found">{{ gh.found }} hint{{ "s" if gh.found != 1 }} already found, not shown.</p>{% endif %}
+    </div>
+  </details>
   {% endif %}
     <table>
       <thead>
