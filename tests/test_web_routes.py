@@ -248,3 +248,12 @@ def test_overview_summary_and_groups():
     # No player groups set: one plain list, no group headings.
     assert "Everyone else" not in r.text and "group-title" not in r.text
     assert 'aria-label="All slots"' in r.text
+
+
+def test_ravecat_is_on_the_pages_with_a_still_frame_for_reduced_motion():
+    client = make_client(make_room())
+    for path in ("/", "/login"):
+        html = client.get(path).text
+        assert 'src="/static/ravecat.gif"' in html
+        assert 'srcset="/static/ravecat-still.png" media="(prefers-reduced-motion: reduce)"' in html
+    assert client.get("/static/ravecat.gif").headers["content-type"] == "image/gif"

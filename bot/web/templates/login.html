@@ -1,10 +1,12 @@
 {% extends "base.html" %}
+{% from "_ravecat.html" import ravecat %}
 {% block title %}Log in · ship-archi{% endblock %}
 {% block content %}
 <header class="topbar">
-  <span class="brand display">ship-archi</span>
+  <span class="brand-lockup">{{ ravecat("cat-logo", eager=True) }}<span class="brand display">ship-archi</span></span>
 </header>
 <main class="login">
+  {{ ravecat("cat-greeter", alt="The ravecat, dancing", eager=True) }}
   <h1 class="display">Log in</h1>
   <p>This is ship-archi's page for our Archipelago run: everyone's progress, and real-life checks to send. Ask in the Discord if you need the password.</p>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}

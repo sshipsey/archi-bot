@@ -1,0 +1,7 @@
+{# The group's mascot. A still frame stands in when the visitor asks for reduced motion. #}
+{% macro ravecat(cls, alt="", eager=False) -%}
+<picture class="ravecat {{ cls }}">
+  <source srcset="/static/ravecat-still.png" media="(prefers-reduced-motion: reduce)">
+  <img src="/static/ravecat.gif" alt="{{ alt }}" width="220" height="195"{% if not eager %} loading="lazy"{% endif %} decoding="async">
+</picture>
+{%- endmacro %}

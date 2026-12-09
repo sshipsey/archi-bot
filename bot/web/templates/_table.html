@@ -1,3 +1,4 @@
+{% from "_ravecat.html" import ravecat %}
 {% macro icon(name) -%}
 {%- if name == "chevron" -%}
 <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg>
@@ -13,15 +14,18 @@
   {% if note %}
   <p class="empty">{{ note }}</p>
   {% elif rows is none %}
-  <p class="empty">Loading tracker data… ship-archi is still reading the room.</p>
+  <p class="empty empty-cat">{{ ravecat("cat-wait", eager=True) }}<span>Loading tracker data… ship-archi is still reading the room.</span></p>
   {% else %}
   {% set s = summary %}
   <section class="summary" aria-label="Room summary">
+    <div class="headline">
     <div class="bill">
       <span class="display bill-worlds">{{ s.slots }} worlds</span>
       <span class="display bill-sub">
         {%- if not s.started %}waiting for the first check{% elif s.real_life_left %}{{ s.real_life_left }} real-life check{{ "s" if s.real_life_left != 1 }} to go{% else %}all real-life checks sent{% endif -%}
       </span>
+    </div>
+    {{ ravecat("cat-sticker", eager=True) }}
     </div>
     <div class="stat">
       <span class="display stat-num">{{ "{:,}".format(s.done) }}<span class="stat-of"> / {{ "{:,}".format(s.total) }}</span></span>
@@ -97,7 +101,7 @@
             <span class="bar" aria-hidden="true"><span class="fill" style="width: {{ r.pct }}%"></span></span>
             <span class="count">{{ r.done }}/{{ r.total }}</span>
           </td>
-          <td class="c-status">{% if r.status == "goal" %}<span class="chip-goal">Goal</span>{% else %}<span class="status status-{{ r.status|replace(' ', '-') }}">{{ r.status }}</span>{% endif %}</td>
+          <td class="c-status">{% if r.status == "goal" %}<span class="chip-goal">{{ ravecat("cat-goal") }}Goal</span>{% else %}<span class="status status-{{ r.status|replace(' ', '-') }}">{{ r.status }}</span>{% endif %}</td>
           <td class="c-seen">{{ r.last_active }}</td>
         </tr>
       {% endfor %}

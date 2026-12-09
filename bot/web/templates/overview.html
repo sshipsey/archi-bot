@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% from "_ravecat.html" import ravecat %}
 {% block content %}
 <header class="topbar">
-  <span class="brand display">ship-archi</span>
+  <span class="brand-lockup">{{ ravecat("cat-logo", eager=True) }}<span class="brand display">ship-archi</span></span>
   {% if room_id %}<a class="room-link" href="https://archipelago.gg/room/{{ room_id }}" target="_blank" rel="noopener">Room on archipelago.gg</a>{% endif %}
   {% if is_admin %}<a class="room-link" href="/admin">Player groups</a>{% endif %}
   <form method="post" action="/logout" class="logout">
