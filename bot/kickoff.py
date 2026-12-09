@@ -62,7 +62,7 @@ def go_frame() -> Frame:
 
 
 def link_message(site_url: str) -> str:
-    return (f"{RAVECAT}{RAVECAT}{RAVECAT} **Tonight's line-up is up. Go see who's on.** "
+    return (f"{RAVECAT}{RAVECAT}{RAVECAT} **WGDR 2026 is live. Follow the action here:** "
             f"{RAVECAT}{RAVECAT}{RAVECAT}\n<{site_url}>")
 
 
