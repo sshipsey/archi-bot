@@ -38,8 +38,9 @@ def test_flag_is_claimed_once_per_room_and_survives_restart(tmp_path):
     assert store.started_at("AbC123") is None and store.claim("AbC123", "42")
 
 
-def test_link_message_points_at_the_site_without_an_unfurl():
-    assert "<https://archipelago.shipsey.io>" in link_message("https://archipelago.shipsey.io")
+def test_link_message_names_the_event_and_points_at_the_site_without_an_unfurl():
+    msg = link_message("https://archipelago.shipsey.io", "SGDR 2027")
+    assert "<https://archipelago.shipsey.io>" in msg and "SGDR 2027 is live" in msg
 
 
 def test_site_url_defaults_and_is_configurable():

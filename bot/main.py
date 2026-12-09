@@ -12,6 +12,7 @@ import io
 import json
 import logging
 import os
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 import discord
@@ -25,6 +26,7 @@ from .room import RoomHandle, select_web_room
 from .tracker import TrackerClient, parse_room_link
 from .web.app import create_app
 from .web.groups import GroupStore
+from .web.views import event_title
 from .discord_members import MemberDirectory
 from .kickoff import KickoffStore, Frame, link_message, run_countdown
 
@@ -230,7 +232,7 @@ async def start(interaction: discord.Interaction):
         await run_countdown(show)
     except discord.HTTPException:
         log.exception("countdown for %s broke off part way; leaving it marked started", key)
-    await interaction.followup.send(link_message(conf.site_url))
+    await interaction.followup.send(link_message(conf.site_url, event_title(datetime.now(timezone.utc).date())))
 
 
 @tree.command(description="Show watch status for this channel.")
