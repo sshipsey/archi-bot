@@ -1,6 +1,7 @@
 """Archipelago completion Discord bot.
 
 /watch server port slot [password] -> watch a room from the current channel.
+/start -> one-time kick-off countdown (Manage Server), once per room.
 When any slot in the multiworld completes, posts "{slot} completed" with a
 rendered image of all released checks.
 """
@@ -25,6 +26,7 @@ from .tracker import TrackerClient, parse_room_link
 from .web.app import create_app
 from .web.groups import GroupStore
 from .discord_members import MemberDirectory
+from .kickoff import KickoffStore, Frame, link_message, run_countdown
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("httpx").setLevel(logging.WARNING)  # one INFO line per tracker poll
@@ -33,6 +35,7 @@ log = logging.getLogger("bot")
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 STORE_PATH = os.path.join(DATA_DIR, "watched.json")
 GROUPS_PATH = os.path.join(DATA_DIR, "groups.json")
+KICKOFF_PATH = os.path.join(DATA_DIR, "started.json")
 
 intents = discord.Intents.default()
 client = discord.Client(intents=intents)
@@ -177,6 +180,57 @@ async def unwatch(interaction: discord.Interaction):
         await interaction.response.send_message("Stopped watching.")
     else:
         await interaction.response.send_message("Nothing being watched in this channel.")
+
+
+def room_key(cfg: dict) -> str:
+    """What the once-only /start flag is stored against: the room, not the channel."""
+    return cfg["room_id"] if "room_id" in cfg else f"{cfg['server']}:{cfg['port']}"
+
+
+def frame_embed(frame: Frame) -> discord.Embed:
+    text = f"# {frame.big}\n{frame.line}" if frame.big else frame.line
+    embed = discord.Embed(description=text, color=frame.color)
+    if frame.image:
+        embed.set_image(url=frame.image)
+    return embed
+
+
+@tree.command(description="Kick off the event with a countdown. Works once per room.")
+@app_commands.guild_only()
+@app_commands.default_permissions(manage_guild=True)
+async def start(interaction: discord.Interaction):
+    ch = interaction.channel_id
+    if not interaction.permissions.manage_guild:   # the default above can be loosened in Discord
+        await interaction.response.send_message(
+            "Only someone with **Manage Server** can kick things off.", ephemeral=True)
+        return
+    cfg = load_store().get(str(ch)) if ch in rooms else None
+    if cfg is None:
+        await interaction.response.send_message(
+            "Nothing is being watched in this channel. Run /watch first.", ephemeral=True)
+        return
+    problem = await post_problem(interaction)
+    if problem:
+        await interaction.response.send_message(problem, ephemeral=True)
+        return
+    kickoffs, key = KickoffStore(KICKOFF_PATH), room_key(cfg)
+    if not kickoffs.claim(key, str(interaction.user.id)):
+        await interaction.response.send_message(
+            f"This room has already been kicked off ({kickoffs.started_at(key)}).", ephemeral=True)
+        return
+    try:
+        await interaction.response.send_message(embed=frame_embed(Frame("", "Get ready…", 0x6B2BD9)))
+    except discord.HTTPException:
+        kickoffs.release(key)   # nothing went out, so let them try again
+        raise
+
+    async def show(frame: Frame):
+        await interaction.edit_original_response(embed=frame_embed(frame))
+    try:
+        await run_countdown(show)
+    except discord.HTTPException:
+        log.exception("countdown for %s broke off part way; leaving it marked started", key)
+    await interaction.followup.send(link_message(conf.site_url))
 
 
 @tree.command(description="Show watch status for this channel.")
