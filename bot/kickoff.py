@@ -61,8 +61,8 @@ def go_frame() -> Frame:
     return Frame("GO!", f"{r} **THE MULTIWORLD IS LIVE** {r}", ACID, GIF_EXPLOSION)
 
 
-def link_message(site_url: str) -> str:
-    return (f"{RAVECAT}{RAVECAT}{RAVECAT} **WGDR 2026 is live. Follow the action here:** "
+def link_message(site_url: str, event: str) -> str:
+    return (f"{RAVECAT}{RAVECAT}{RAVECAT} **{event} is live. Follow the action here:** "
             f"{RAVECAT}{RAVECAT}{RAVECAT}\n<{site_url}>")
 
 
