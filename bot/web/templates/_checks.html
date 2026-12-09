@@ -1,5 +1,5 @@
 <div class="checks" hx-get="/slot/{{ slot.slot }}/checks" hx-trigger="every 30s [shipPanelIdle(this)]" hx-swap="outerHTML">
-  {% if not not_ready %}<p class="checks-sum">{{ slot.done }} of {{ slot.total }} sent</p>{% endif %}
+  {% if not not_ready %}<p class="checks-sum">{{ slot.done }} of {{ slot.total }} sent{% if tracker_base %} · <a href="{{ tracker_base }}{{ slot.slot }}" target="_blank" rel="noopener">Tracker</a>{% endif %}</p>{% endif %}
   {% if disabled_reason %}<p class="error" role="status">{{ disabled_reason }}</p>{% endif %}
   {% set open = checks|rejectattr("checked")|list %}
   {% set done = checks|selectattr("checked")|list %}

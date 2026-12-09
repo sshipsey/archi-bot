@@ -94,7 +94,7 @@
       {% for r in g.rows %}
         <tr data-find="{{ (r.name ~ ' ' ~ r.game)|lower }}"{% if r.status == "goal" %} class="is-goal"{% endif %}>
           <td class="c-slot">
-            <span class="slot-name">{{ r.name }}</span>
+            {% if tracker_base %}<a class="slot-name" href="{{ tracker_base }}{{ r.slot }}" target="_blank" rel="noopener" title="{{ r.name }}'s tracker on archipelago.gg (opens in a new tab)">{{ r.name }}</a>{% else %}<span class="slot-name">{{ r.name }}</span>{% endif %}
             {% if r.is_manual %}<a class="badge" href="#irl-{{ r.slot }}" title="Real-life goals: send these checks from Real-life checks at the top">manual</a>{% endif %}
             <span class="slot-meta">{{ r.game }}{% if r.status != "goal" %} · {{ r.status }}{% endif %}{% if r.status != "not started" %} · {{ r.last_active }}{% endif %}</span>
           </td>

@@ -397,3 +397,8 @@ tbody tr:hover td { background: var(--wash); }
   .discord-group { grid-template-columns: 1fr; }
   .group-title .people-names { display: none; }
 }
+
+/* Slot names open archipelago.gg's tracker for that slot: ink, underline on hover. */
+a.slot-name { color: var(--ink); text-decoration: none; }
+a.slot-name:hover { color: var(--uv); text-decoration: underline; text-decoration-thickness: 2px; }
+.checks-sum a { font-weight: 700; }
