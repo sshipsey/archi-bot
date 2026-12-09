@@ -25,7 +25,7 @@ GIF_NEON_RAVE = GIF_CDN.format("26gmgLBJWIckWF94c")
 GIF_HYPE = GIF_CDN.format("mXUMLmXSq8grCXRvVQ")
 GIF_LETS_GO = GIF_CDN.format("7WHITBxbuhlB9yAq3i")
 GIF_CROWD = GIF_CDN.format("1o1lMaJcWt2yFza60r")
-GIF_EXPLOSION = GIF_CDN.format("IcAN3tFk8tAgW8MYUw")
+GIF_LIVE = GIF_CDN.format("SK9mhBeGaB7Mc")
 
 # The site's own palette, so the countdown strobes through it.
 UV, ACID, PINK = 0x6B2BD9, 0xE6FF3A, 0xFF2E93
@@ -58,19 +58,22 @@ def countdown_frames() -> list[Frame]:
 
 def go_frame() -> Frame:
     r = RAVECAT
-    return Frame("GO!", f"{r} **THE MULTIWORLD IS LIVE** {r}", ACID, GIF_EXPLOSION)
+    return Frame("GO!", f"{r} **THE MULTIWORLD IS LIVE** {r}", ACID, GIF_LIVE)
 
 
 def link_message(site_url: str, event: str) -> str:
-    return (f"{RAVECAT}{RAVECAT}{RAVECAT} **{event} is live. Follow the action here:** "
+    return (f"{RAVECAT}{RAVECAT}{RAVECAT} **{event} is live. Follow the action here** "
             f"{RAVECAT}{RAVECAT}{RAVECAT}\n<{site_url}>")
 
 
-async def run_countdown(show: Callable[[Frame], Awaitable[None]], *, step: float = 1.0,
+STEP_SECS = 3.0   # per count: slow enough for each frame's gif to load before the next
+
+
+async def run_countdown(show: Callable[[Frame], Awaitable[None]], *, step: float = STEP_SECS,
                         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
                         now: Callable[[], float] = time.monotonic) -> None:
     """Show each frame `step` seconds apart, correcting for edit latency so ten counts take
-    about ten seconds. The GO frame is shown last, after the final step."""
+    about thirty seconds. The GO frame is shown last, after the final step."""
     frames = [*countdown_frames(), go_frame()]
     start = now()
     for i, frame in enumerate(frames):
