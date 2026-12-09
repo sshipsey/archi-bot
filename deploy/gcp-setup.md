@@ -28,8 +28,39 @@ sudo systemctl enable --now archipelago-bot
 journalctl -u archipelago-bot -f   # watch logs
 ```
 
-To update later: `git pull`, then `venv/bin/pip install -r requirements.txt`, then
-`sudo systemctl restart archipelago-bot`.
+To update by hand: `git pull`, then `venv/bin/pip install -r requirements.txt`, then
+`sudo systemctl restart archipelago-bot`. Or set up automatic deploys (below).
+
+### Automatic deploys
+`.github/workflows/deploy.yml` deploys main after the `tests` workflow passes on a push
+to main; you can also start it by hand from the Actions tab. It SSHes in as a `deployer`
+user whose key can only run `deploy/deploy.sh` (installed root-owned, so a change to the
+repo copy doesn't change what root runs until you reinstall it). The script fast-forwards
+the checkout to the tested commit, reinstalls requirements, restarts the bot, and fails
+the job if the bot isn't running afterwards. Changes to `deploy/archipelago-bot.service`
+or the Caddyfile still need installing by hand.
+
+One-time setup on the VM:
+
+```bash
+sudo install -o root -g root -m 755 /opt/archipelago-bot/deploy/deploy.sh /usr/local/bin/archibot-deploy
+sudo useradd -m -s /bin/sh deployer
+echo 'deployer ALL=(root) NOPASSWD: /usr/local/bin/archibot-deploy' | sudo tee /etc/sudoers.d/archibot-deploy
+sudo chmod 440 /etc/sudoers.d/archibot-deploy
+sudo install -o deployer -g deployer -m 700 -d /home/deployer/.ssh
+# paste the public half of a new ed25519 key after the options:
+echo 'restrict,command="sudo /usr/local/bin/archibot-deploy \"$SSH_ORIGINAL_COMMAND\"" ssh-ed25519 AAAA... github-deploy' \
+  | sudo tee /home/deployer/.ssh/authorized_keys
+sudo chown deployer:deployer /home/deployer/.ssh/authorized_keys
+sudo chmod 600 /home/deployer/.ssh/authorized_keys
+```
+
+On GitHub, create an environment named `production` (Settings → Environments) holding:
+- secret `DEPLOY_SSH_KEY`: the private half of that key;
+- secret `DEPLOY_KNOWN_HOSTS`: the output of `ssh-keyscan -t ed25519 <vm address>`;
+- variable `DEPLOY_HOST`: the VM's address (the web UI's domain works, since its IP is static).
+
+If you edit `deploy.sh`, reinstall it with the first command above.
 
 ## 3. Web UI (optional)
 The bot serves the web UI on `127.0.0.1:WEB_PORT` (default 8080), and only when `WEB_PASSWORD`
