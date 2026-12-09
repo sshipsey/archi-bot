@@ -21,8 +21,9 @@ from bot.admin import (ADMIN_DISABLED, NO_PASSWORD as NO_SERVER_PASSWORD, PASSWO
                        ReleaseResult)
 from bot.config import Config
 from bot.room import RoomHandle
-from bot.web.views import (CheckRow, SlotRow, build_checks, build_overview, format_last_active,
-                           group_by_player, summarize, utcnow)
+from bot.web.groups import GroupStore, groups_from_assignments
+from bot.web.views import (CheckRow, SlotRow, build_checks, build_overview, event_title,
+                           format_last_active, group_slots, summarize, utcnow)
 
 log = logging.getLogger(__name__)
 
@@ -37,6 +38,8 @@ RELEASE_CRASHED = "Something went wrong — reload to see whether it was sent."
 SESSION_EXPIRED = "Your session expired. Log in again."
 TOO_MANY_ATTEMPTS = "Too many tries. Wait a minute, then try again."
 TRACKER_NOT_READY = "The tracker isn't loaded yet. This panel will try again shortly."
+TRACKER_NOT_LOADED = "The tracker isn't loaded yet. Reload in a few seconds."
+GROUPS_NOT_STORED = "This server has nowhere to save player groups."
 
 
 # What players read for known admin problems; the raw message stays in the logs.
@@ -60,7 +63,9 @@ class CsrfFailed(Exception):
     pass
 
 
-def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAPI:
+def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
+               group_store: GroupStore | None = None) -> FastAPI:
+    """group_store holds the player groups; without one, the overview is one flat list."""
     secret_key = cfg.web_secret_key
     if secret_key is None:
         secret_key = secrets.token_urlsafe(32)
@@ -70,6 +75,8 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.get_room = get_room
     templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+    # Worked out per render, so the title flips over on its own at the season boundary.
+    templates.env.globals["event_title"] = lambda: event_title(utcnow().date())
     attempts: dict[str, deque[float]] = {}
 
     def csrf_token(request: Request) -> str:
@@ -118,6 +125,12 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
         if request.method not in ("GET", "HEAD", "OPTIONS"):
             await verify_csrf(request)
 
+    async def require_admin(request: Request) -> None:
+        await require_login_csrf(request)
+        if not request.session.get("admin"):
+            # Players don't learn that admin pages exist.
+            raise HTTPException(status_code=404)
+
     app.state.require_login = require_login
     app.state.require_login_csrf = require_login_csrf
 
@@ -145,10 +158,15 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
         await verify_csrf(request)
         form = await request.form()
         password = form.get("password")
-        password = password if isinstance(password, str) else ""
-        if hmac.compare_digest(password.encode(), cfg.web_password.encode()):
+        password = (password if isinstance(password, str) else "").encode()
+        # Check both, always, so timing doesn't hint at which password exists.
+        is_player = hmac.compare_digest(password, cfg.web_password.encode())
+        is_admin = cfg.web_admin_password is not None and hmac.compare_digest(
+            password, cfg.web_admin_password.encode())
+        if is_player or is_admin:
             request.session.clear()
             request.session["auth"] = True
+            request.session["admin"] = is_admin
             csrf_token(request)
             return RedirectResponse("/", status_code=303)
         return render(request, "login.html", error="Wrong password. Try again.")
@@ -168,6 +186,11 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
             return None
         return build_overview(state, room.watcher.location_names, cfg.manual_games, now)
 
+    def load_groups(state) -> list:
+        if group_store is None or state is None:
+            return []
+        return group_store.load(state.room_id)
+
     def live_context(room: RoomHandle) -> dict:
         """What the auto-refreshed region shows: tracker age, admin error banner, table."""
         state = room.tracker.state
@@ -180,7 +203,7 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
                           format_last_active(datetime.fromtimestamp(at, timezone.utc), now))
         rows = table_rows(room, now)
         return dict(rows=rows,
-                    groups=group_by_player(rows) if rows is not None else None,
+                    groups=group_slots(rows, load_groups(state)) if rows is not None else None,
                     summary=summarize(rows, now) if rows is not None else None,
                     manual=[r for r in rows if r.is_manual] if rows is not None else [],
                     age=max(0, int(time.time() - state.updated_at)) if state else None,
@@ -193,7 +216,7 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
             return PlainTextResponse(NEEDS_ROOM_LINK)
         state = room.tracker.state
         return render(request, "overview.html", room_id=state.room_id if state else None,
-                      **live_context(room))
+                      is_admin=bool(request.session.get("admin")), **live_context(room))
 
     @app.get("/partials/table", response_class=HTMLResponse,
              dependencies=[Depends(require_login)])
@@ -266,6 +289,48 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
                       message=result.message if result.ok else None,
                       error=None if result.ok else for_players(result.message),
                       disabled_reason=None)
+
+    def admin_page(request: Request, status_code: int = 200, **context) -> HTMLResponse:
+        room = tracker_room()
+        state = room.tracker.state if room else None
+        if group_store is None:
+            note = GROUPS_NOT_STORED
+        elif room is None:
+            note = NEEDS_ROOM_LINK
+        elif state is None:
+            note = TRACKER_NOT_LOADED
+        else:
+            note = None
+        if note:
+            return render(request, "admin.html", status_code=status_code, rows=None,
+                          note=note, **context)
+        rows = build_overview(state, room.watcher.location_names, cfg.manual_games, utcnow())
+        groups = group_store.load(state.room_id)
+        assigned = {slot: g.name for g in groups for slot in g.slots}
+        return render(request, "admin.html", status_code=status_code, rows=rows,
+                      assigned=assigned, players=[g.name for g in groups],
+                      room_id=state.room_id, **context)
+
+    @app.get("/admin", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
+    async def admin_form(request: Request, saved: int = 0):
+        return admin_page(request, saved=bool(saved))
+
+    @app.post("/admin", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
+    async def admin_save(request: Request):
+        room = tracker_room()
+        state = room.tracker.state if room else None
+        if state is None or group_store is None:
+            return admin_page(request, status_code=409)
+        form = await request.form()
+        slots, players = form.getlist("slot"), form.getlist("player")
+        in_room = {s.name for s in state.slots.values()}
+        assignments = {s: p for s, p in zip(slots, players)
+                       if isinstance(s, str) and isinstance(p, str) and s in in_room}
+        groups = groups_from_assignments(assignments)
+        group_store.save(state.room_id, groups)
+        log.info("player groups saved for room %s: %s", state.room_id,
+                 {g.name: len(g.slots) for g in groups})
+        return RedirectResponse("/admin?saved=1", status_code=303)
 
     app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 

@@ -1,12 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Log in · ship-archi{% endblock %}
+{% from "_ravecat.html" import ravecat %}
+{% from "_brand.html" import brand %}
+{% block title %}Log in · {{ event_title() }} · ship-archi{% endblock %}
 {% block content %}
 <header class="topbar">
-  <span class="brand display">ship-archi</span>
+  {{ brand() }}
 </header>
 <main class="login">
+  {{ ravecat("cat-greeter", alt="The ravecat, dancing", eager=True) }}
   <h1 class="display">Log in</h1>
-  <p>This is ship-archi's page for our Archipelago run: everyone's progress, and real-life checks to send. Ask in the Discord if you need the password.</p>
+  <p>This is ship-archi's page for {{ event_title() }}, our Archipelago run: everyone's progress, and real-life checks to send. Ask in the Discord if you need the password.</p>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="/login">
     <input type="hidden" name="csrf" value="{{ csrf }}">

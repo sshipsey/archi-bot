@@ -23,6 +23,7 @@ from .config import Config, load_config
 from .room import RoomHandle, select_web_room
 from .tracker import TrackerClient, parse_room_link
 from .web.app import create_app
+from .web.groups import GroupStore
 
 logging.basicConfig(level=logging.INFO)
 logging.getLogger("httpx").setLevel(logging.WARNING)  # one INFO line per tracker poll
@@ -30,6 +31,7 @@ log = logging.getLogger("bot")
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 STORE_PATH = os.path.join(DATA_DIR, "watched.json")
+GROUPS_PATH = os.path.join(DATA_DIR, "groups.json")
 
 intents = discord.Intents.default()
 client = discord.Client(intents=intents)
@@ -203,7 +205,8 @@ async def on_ready():
 
 
 def build_web_server(conf: Config) -> uvicorn.Server:
-    app = create_app(conf, lambda: select_web_room(rooms, conf.web_room_channel))
+    app = create_app(conf, lambda: select_web_room(rooms, conf.web_room_channel),
+                     GroupStore(GROUPS_PATH))
     return uvicorn.Server(uvicorn.Config(
         app, host="127.0.0.1", port=conf.web_port, proxy_headers=True,
         forwarded_allow_ips="127.0.0.1", log_level="info"))

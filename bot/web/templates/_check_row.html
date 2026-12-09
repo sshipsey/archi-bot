@@ -1,7 +1,8 @@
+{% from "_ravecat.html" import ravecat %}
 <li id="check-{{ slot.slot }}-{{ check.location_id }}" class="check{% if check.checked %} done{% endif %}{% if sent %} just-sent{% endif %}"{% if sent %} data-impeccable-ignore="side-stripe"{% endif %}>
   <span class="tick" aria-hidden="true">{% if check.checked %}<svg class="icon" viewBox="0 0 16 16"><path d="M2.5 8.5 6.2 12 13.5 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>{% endif %}</span>
   <span class="name">{{ check.name }}{% if check.checked %}<span class="visually-hidden"> (done)</span>{% endif %}</span>
-  {% if sent %}<span class="sent-note" role="status"><span class="tag-sent">sent!</span> {{ message or "Sent." }}</span>{% endif %}
+  {% if sent %}<span class="sent-note" role="status">{{ ravecat("cat-party", eager=True) }}<span class="tag-sent">sent!</span> {{ message or "Sent." }}</span>{% endif %}
   {% if not check.checked and not disabled_reason and not hide_release %}
   <button type="button" class="release btn-go"
           hx-post="/release" hx-vals='{{ {"slot_id": slot.slot, "location_id": check.location_id}|tojson }}'

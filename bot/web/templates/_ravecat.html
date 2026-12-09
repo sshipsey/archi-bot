@@ -1,0 +1,4 @@
+{# The group's mascot. It dances for everyone, reduced-motion setting or not (the host's call). #}
+{% macro ravecat(cls, alt="", eager=False) -%}
+<span class="ravecat {{ cls }}"><img src="/static/ravecat.gif" alt="{{ alt }}" width="220" height="195"{% if not eager %} loading="lazy"{% endif %} decoding="async"></span>
+{%- endmacro %}

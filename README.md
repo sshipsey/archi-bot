@@ -21,6 +21,11 @@ the room's remote admin. It needs an archipelago.gg room link in `/watch`, plus
 `WEB_PASSWORD`, `WEB_SECRET_KEY` and `AP_SERVER_PASSWORD` (see `.env.example`).
 It binds to `127.0.0.1` only; `deploy/Caddyfile` puts HTTPS in front.
 
+Slots show as one plain list until you group them. Set `WEB_ADMIN_PASSWORD`, log in
+with it, and open **Player groups** (`/admin`) to type who plays each slot; slots with the
+same player are grouped on the room page, and slots you leave blank go under Everyone else.
+Groups are saved per room in `data/groups.json`, so a new room starts ungrouped.
+
 ## Layout
 - `bot/ap_client.py` — AP websocket protocol, release detection
 - `bot/render.py` — text-client-style image rendering

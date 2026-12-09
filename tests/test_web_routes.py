@@ -245,4 +245,15 @@ def test_overview_summary_and_groups():
     r = make_client(make_room()).get("/")
     assert "3 worlds" in r.text and "goals reached" in r.text
     assert "Real-life checks" in r.text
-    assert "Everyone else" in r.text
+    # No player groups set: one plain list, no group headings.
+    assert "Everyone else" not in r.text and "group-title" not in r.text
+    assert 'aria-label="All slots"' in r.text
+
+
+def test_ravecat_is_on_the_pages_and_always_animated():
+    client = make_client(make_room())
+    for path in ("/", "/login"):
+        html = client.get(path).text
+        assert 'src="/static/ravecat.gif"' in html
+        assert "prefers-reduced-motion" not in html  # dances for everyone, by the host's choice
+    assert client.get("/static/ravecat.gif").headers["content-type"] == "image/gif"

@@ -15,6 +15,7 @@ class Config:
     web_room_channel: int | None = None
     ap_web_base: str = "https://archipelago.gg"
     web_cookie_secure: bool = True
+    web_admin_password: str | None = None
 
 
 def _get(env: Mapping[str, str], key: str) -> str | None:
@@ -45,6 +46,7 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         web_room_channel=int(room) if room is not None else None,
         ap_web_base=_get(env, "AP_WEB_BASE") or "https://archipelago.gg",
         web_cookie_secure=_parse_bool(_get(env, "WEB_COOKIE_SECURE"), default=True),
+        web_admin_password=_get(env, "WEB_ADMIN_PASSWORD"),
     )
 
 

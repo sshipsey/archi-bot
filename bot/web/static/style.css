@@ -272,7 +272,8 @@ tbody tr:hover td { background: var(--wash); }
 
 /* Narrow screens: keep status and last seen, drop columns the phone can't hold. */
 @media (max-width: 900px) {
-  .bill { flex-basis: 100%; max-width: none; }
+  .headline { flex-basis: 100%; }
+  .bill { max-width: none; }
   .pulse { margin-left: 0; text-align: left; flex-basis: 100%; }
 }
 @media (max-width: 640px) {
@@ -288,4 +289,77 @@ tbody tr:hover td { background: var(--wash); }
   .is-goal .slot-meta::before { content: "Goal reached · "; color: var(--ink); font-weight: 700; }
   .irl-slot { flex-basis: 100%; max-width: none; }
   .check .release { margin-left: 32px; }
+}
+
+/* Admin: player groups */
+.group-flat { padding-top: 14px; }
+.admin { padding: 0 var(--gutter) 56px; }
+.admin h1 { font-size: clamp(28px, 3vw, 40px); margin: 36px 0 12px; }
+.admin-lede { max-width: 65ch; margin: 0 0 18px; color: var(--ink-2); }
+.saved { display: inline-block; margin: 0 0 18px; padding: 8px 12px; background: var(--acid); border: 2px solid var(--ink); font-weight: 700; }
+.admin .empty { padding-left: 0; }
+.groups-table { max-width: 900px; }
+.groups-table td { height: 50px; }
+.groups-table .c-slot { width: 32%; }
+.groups-table .c-game { width: 33%; }
+.c-player input {
+  width: 100%; max-width: 260px; height: 38px; padding: 0 10px;
+  border: 2px solid var(--ink); border-radius: 0; background: var(--paper);
+}
+.c-player input::placeholder { color: var(--ink-3); }
+.c-player input:focus-visible { outline-offset: 0; }
+.groups-actions {
+  position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+  max-width: 900px; margin-top: 18px; padding: 14px 0; background: var(--paper); border-top: 6px solid var(--ink);
+}
+.btn-save {
+  min-height: 42px; padding: 8px 20px; background: var(--acid); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 0; font-weight: 800; cursor: pointer;
+}
+.btn-save:hover { background: var(--ink); color: var(--acid); }
+@media (max-width: 640px) {
+  .groups-table thead { display: none; }
+  .groups-table tr { display: grid; grid-template-columns: 1fr; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  .groups-table td { height: auto; padding: 2px 0; border: 0; width: auto !important; }
+  .groups-table .c-game { display: block; font-size: 13px; }
+  .c-player input { max-width: none; margin-top: 6px; }
+}
+
+/* The ravecat: the group's mascot, framed like a photo stuck to the flyer. */
+.ravecat { display: inline-block; flex: none; line-height: 0; }
+.ravecat img { display: block; width: 100%; height: auto; }
+.brand-lockup { display: inline-flex; align-items: center; gap: 12px; }
+.event {
+  padding: 4px 8px 3px; background: var(--acid); color: var(--ink);
+  border: 2px solid var(--ink); font-size: 15px; letter-spacing: 0.02em; white-space: nowrap;
+  transform: rotate(2deg);
+}
+.cat-logo { width: 46px; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--acid); transform: rotate(-6deg); }
+.headline { display: flex; align-items: center; gap: clamp(18px, 2.4vw, 36px); }
+.cat-sticker {
+  width: clamp(92px, 10vw, 150px);
+  border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--uv);
+  transform: rotate(-5deg);
+}
+.cat-greeter {
+  width: 168px; margin: 0 0 22px;
+  border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--uv), 12px 12px 0 var(--acid);
+  transform: rotate(-4deg);
+}
+.cat-goal { width: 20px; margin: -4px 6px -4px -4px; vertical-align: middle; border: 1px solid var(--ink); }
+.chip-goal { display: inline-flex; align-items: center; }
+.cat-party { width: 48px; border: 2px solid var(--ink); transform: rotate(-6deg); }
+.check.just-sent .cat-party { animation: tag-pop 520ms cubic-bezier(0.16, 1, 0.3, 1) 1; }
+.empty-cat { display: flex; align-items: center; gap: 16px; }
+.cat-wait { width: 72px; border: 2px solid var(--ink); }
+@media (max-width: 640px) {
+  .cat-logo { width: 38px; }
+  .brand-lockup { gap: 9px; }
+  .event { font-size: 12px; padding: 3px 6px 2px; }
+  .headline { flex-direction: column; align-items: flex-start; gap: 16px; }
+  .cat-sticker { order: -1; width: 96px; margin-left: 4px; }
+  .cat-greeter { width: 132px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .check.just-sent .cat-party { animation: none; }
 }
