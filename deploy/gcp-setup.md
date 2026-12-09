@@ -97,7 +97,9 @@ are refused). Use the same value as `AP_SERVER_PASSWORD`.
 
 ## 4. Discord app setup
 1. https://discord.com/developers/applications → New Application → Bot → copy token into `.env`
-2. No privileged intents needed.
+2. Privileged intents: switch on **Server Members Intent** if you want Discord names and avatars
+   on the web UI (the admin page links player groups to members). The bot only reads the member
+   list over the API, so it keeps running even if the intent is off.
 3. OAuth2 → URL Generator: scopes `bot` + `applications.commands`; bot permissions
    **View Channels**, **Send Messages**, **Send Messages in Threads**, **Attach Files** and
    **Use External Emojis** (permissions integer `274878204928`). Open the generated URL to invite the bot.

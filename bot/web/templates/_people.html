@@ -1,0 +1,9 @@
+{# Discord people linked to a player group: square avatars, optionally with their names. #}
+{% macro avatars(people, cls="", names=False) -%}
+{%- if people -%}
+<span class="people {{ cls }}">
+  <span class="avatars">{% for p in people %}<img src="{{ p.avatar_url }}" alt="" width="64" height="64" loading="lazy" decoding="async" referrerpolicy="no-referrer" title="{{ p.name }}">{% endfor %}</span>
+  {%- if names %}<span class="people-names">{{ people|map(attribute="name")|join(", ") }}</span>{% else %}<span class="visually-hidden">{{ people|map(attribute="name")|join(", ") }}</span>{% endif -%}
+</span>
+{%- endif -%}
+{%- endmacro %}

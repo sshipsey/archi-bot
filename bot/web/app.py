@@ -21,7 +21,8 @@ from bot.admin import (ADMIN_DISABLED, NO_PASSWORD as NO_SERVER_PASSWORD, PASSWO
                        ReleaseResult)
 from bot.config import Config
 from bot.room import RoomHandle
-from bot.web.groups import GroupStore, groups_from_assignments
+from bot.discord_members import MembersUnavailable
+from bot.web.groups import Group, GroupStore, groups_from_assignments
 from bot.web.views import (CheckRow, SlotRow, build_checks, build_overview, event_title,
                            format_last_active, group_slots, summarize, utcnow)
 
@@ -64,8 +65,12 @@ class CsrfFailed(Exception):
 
 
 def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
-               group_store: GroupStore | None = None) -> FastAPI:
-    """group_store holds the player groups; without one, the overview is one flat list."""
+               group_store: GroupStore | None = None, members=None) -> FastAPI:
+    """group_store holds the player groups; without one, the overview is one flat list.
+
+    members (a discord_members.MemberDirectory) supplies Discord names and avatars for the
+    users linked to groups; without one, the site just shows no Discord people.
+    """
     secret_key = cfg.web_secret_key
     if secret_key is None:
         secret_key = secrets.token_urlsafe(32)
@@ -191,7 +196,16 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
             return []
         return group_store.load(state.room_id)
 
-    def live_context(room: RoomHandle) -> dict:
+    async def server_members(room: RoomHandle) -> tuple[list, str | None]:
+        """(members of the watched channel's server, why they're missing or None)."""
+        if members is None:
+            return [], None
+        try:
+            return await members.for_channel(room.channel_id), None
+        except MembersUnavailable as e:
+            return [], str(e)
+
+    async def live_context(room: RoomHandle) -> dict:
         """What the auto-refreshed region shows: tracker age, admin error banner, table."""
         state = room.tracker.state
         now = utcnow()
@@ -202,8 +216,14 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
             last_error = (for_players(message),
                           format_last_active(datetime.fromtimestamp(at, timezone.utc), now))
         rows = table_rows(room, now)
-        return dict(rows=rows,
-                    groups=group_slots(rows, load_groups(state)) if rows is not None else None,
+        groups = load_groups(state)
+        people = {}
+        if any(g.discord for g in groups):
+            people = {m.id: m for m in (await server_members(room))[0]}
+        grouped = group_slots(rows, groups, people) if rows is not None else None
+        # Who plays each slot, for the real-life cards and the "last active" line.
+        people_by_slot = {r.name: g.people for g in grouped or [] for r in g.rows if g.people}
+        return dict(rows=rows, groups=grouped, people_by_slot=people_by_slot,
                     summary=summarize(rows, now) if rows is not None else None,
                     manual=[r for r in rows if r.is_manual] if rows is not None else [],
                     age=max(0, int(time.time() - state.updated_at)) if state else None,
@@ -216,7 +236,7 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
             return PlainTextResponse(NEEDS_ROOM_LINK)
         state = room.tracker.state
         return render(request, "overview.html", room_id=state.room_id if state else None,
-                      is_admin=bool(request.session.get("admin")), **live_context(room))
+                      is_admin=bool(request.session.get("admin")), **await live_context(room))
 
     @app.get("/partials/table", response_class=HTMLResponse,
              dependencies=[Depends(require_login)])
@@ -225,9 +245,9 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
         if room is None:
             # Keep the refreshing wrapper, so the page recovers when the room comes back.
             return render(request, "_table.html", rows=None, groups=None, summary=None,
-                          manual=[], age=None, stale=False, last_error=None,
+                          manual=[], people_by_slot={}, age=None, stale=False, last_error=None,
                           note=NEEDS_ROOM_LINK)
-        return render(request, "_table.html", **live_context(room))
+        return render(request, "_table.html", **await live_context(room))
 
     @app.get("/slot/{slot_id}/checks", response_class=HTMLResponse,
              dependencies=[Depends(require_login)])
@@ -290,7 +310,7 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
                       error=None if result.ok else for_players(result.message),
                       disabled_reason=None)
 
-    def admin_page(request: Request, status_code: int = 200, **context) -> HTMLResponse:
+    async def admin_page(request: Request, status_code: int = 200, **context) -> HTMLResponse:
         room = tracker_room()
         state = room.tracker.state if room else None
         if group_store is None:
@@ -307,30 +327,58 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
         rows = build_overview(state, room.watcher.location_names, cfg.manual_games, utcnow())
         groups = group_store.load(state.room_id)
         assigned = {slot: g.name for g in groups for slot in g.slots}
+        server, members_note = await server_members(room)
+        by_id = {m.id: m for m in server}
         return render(request, "admin.html", status_code=status_code, rows=rows,
                       assigned=assigned, players=[g.name for g in groups],
+                      groups=groups, members=server, members_by_id=by_id,
+                      members_note=members_note if members is not None else None,
                       room_id=state.room_id, **context)
 
     @app.get("/admin", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
-    async def admin_form(request: Request, saved: int = 0):
-        return admin_page(request, saved=bool(saved))
+    async def admin_form(request: Request, saved: int = 0, linked: int = 0):
+        return await admin_page(request, saved=bool(saved), linked=bool(linked))
 
     @app.post("/admin", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
     async def admin_save(request: Request):
         room = tracker_room()
         state = room.tracker.state if room else None
         if state is None or group_store is None:
-            return admin_page(request, status_code=409)
+            return await admin_page(request, status_code=409)
         form = await request.form()
         slots, players = form.getlist("slot"), form.getlist("player")
         in_room = {s.name for s in state.slots.values()}
         assignments = {s: p for s, p in zip(slots, players)
                        if isinstance(s, str) and isinstance(p, str) and s in in_room}
-        groups = groups_from_assignments(assignments)
+        groups = groups_from_assignments(assignments, group_store.load(state.room_id))
         group_store.save(state.room_id, groups)
         log.info("player groups saved for room %s: %s", state.room_id,
                  {g.name: len(g.slots) for g in groups})
         return RedirectResponse("/admin?saved=1", status_code=303)
+
+    @app.post("/admin/discord", response_class=HTMLResponse,
+              dependencies=[Depends(require_admin)])
+    async def admin_discord(request: Request):
+        """Link Discord users to the saved groups: per group, remove ticked users, add one."""
+        room = tracker_room()
+        state = room.tracker.state if room else None
+        if state is None or group_store is None:
+            return await admin_page(request, status_code=409)
+        form = await request.form()
+        groups = group_store.load(state.room_id)
+        known = {m.id for m in (await server_members(room))[0]}
+        updated = []
+        for i, g in enumerate(groups):
+            remove = set(form.getlist(f"remove-{i}"))
+            users = [u for u in g.discord if u not in remove]
+            add = form.get(f"add-{i}")
+            if isinstance(add, str) and add in known and add not in users:
+                users.append(add)
+            updated.append(Group(g.name, g.slots, tuple(users)))
+        group_store.save(state.room_id, updated)
+        log.info("discord links saved for room %s: %s", state.room_id,
+                 {g.name: list(g.discord) for g in updated if g.discord})
+        return RedirectResponse("/admin?linked=1#discord", status_code=303)
 
     app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
