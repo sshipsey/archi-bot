@@ -1,9 +1,23 @@
-<div class="checks">
-  <h2>{{ slot.name }} — {{ slot.done }} / {{ slot.total }}</h2>
-  {% if disabled_reason %}<p class="error">{{ disabled_reason }}</p>{% endif %}
-  <ul>
-    {% for check in checks %}
+<div class="checks" hx-get="/slot/{{ slot.slot }}/checks" hx-trigger="every 30s [shipPanelIdle(this)]" hx-swap="outerHTML">
+  {% if not not_ready %}<p class="checks-sum">{{ slot.done }} of {{ slot.total }} sent</p>{% endif %}
+  {% if disabled_reason %}<p class="error" role="status">{{ disabled_reason }}</p>{% endif %}
+  {% set open = checks|rejectattr("checked")|list %}
+  {% set done = checks|selectattr("checked")|list %}
+  {% if open %}
+  <ul class="check-list">
+    {% for check in open %}
     {% include "_check_row.html" %}
     {% endfor %}
   </ul>
+  {% endif %}
+  {% if done %}
+  <details class="done-list"{% if not open %} open{% endif %}>
+    <summary>Done ({{ done|length }})</summary>
+    <ul class="check-list">
+      {% for check in done %}
+      {% include "_check_row.html" %}
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
 </div>

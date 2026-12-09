@@ -6,7 +6,7 @@ import logging
 import secrets
 import time
 from collections import deque
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Callable
@@ -17,10 +17,12 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from bot.admin import ReleaseResult
+from bot.admin import (ADMIN_DISABLED, NO_PASSWORD as NO_SERVER_PASSWORD, PASSWORD_REJECTED,
+                       ReleaseResult)
 from bot.config import Config
 from bot.room import RoomHandle
-from bot.web.views import CheckRow, SlotRow, build_checks, build_overview, utcnow
+from bot.web.views import (CheckRow, SlotRow, build_checks, build_overview, format_last_active,
+                           group_by_player, summarize, utcnow)
 
 log = logging.getLogger(__name__)
 
@@ -32,6 +34,22 @@ NO_PASSWORD = "WEB_PASSWORD is not set"
 NEEDS_ROOM_LINK = "web UI needs an archipelago.gg room link"
 NOT_CONNECTED = "Bot is not connected to the room."
 RELEASE_CRASHED = "Something went wrong — reload to see whether it was sent."
+SESSION_EXPIRED = "Your session expired. Log in again."
+TOO_MANY_ATTEMPTS = "Too many tries. Wait a minute, then try again."
+TRACKER_NOT_READY = "The tracker isn't loaded yet. This panel will try again shortly."
+
+
+# What players read for known admin problems; the raw message stays in the logs.
+PLAYER_WORDING = {
+    NO_SERVER_PASSWORD: "Sending is off: ship-archi can't sign in to the room. The host needs to fix it.",
+    PASSWORD_REJECTED: "Sending is off: the room rejected ship-archi's admin password. "
+                       "The host needs to fix it.",
+    ADMIN_DISABLED: "Sending is off: this room doesn't allow admin commands.",
+}
+
+
+def for_players(message: str) -> str:
+    return PLAYER_WORDING.get(message, message)
 
 
 class LoginRequired(Exception):
@@ -111,17 +129,19 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
 
     @app.exception_handler(CsrfFailed)
     async def _csrf_failed(request: Request, exc: CsrfFailed) -> Response:
-        return PlainTextResponse("CSRF check failed", status_code=403)
+        # Usually a tab left open across a bot restart: send them back to log in.
+        if request.headers.get("hx-request"):
+            return Response(status_code=403, headers={"HX-Redirect": "/login?expired=1"})
+        return RedirectResponse("/login?expired=1", status_code=303)
 
     @app.get("/login", response_class=HTMLResponse)
-    async def login_form(request: Request):
-        return render(request, "login.html")
+    async def login_form(request: Request, expired: int = 0):
+        return render(request, "login.html", error=SESSION_EXPIRED if expired else None)
 
     @app.post("/login", response_class=HTMLResponse)
     async def login_submit(request: Request):
         if rate_limited(request):
-            return PlainTextResponse("Too many login attempts; try again in a minute",
-                                     status_code=429)
+            return render(request, "login.html", status_code=429, error=TOO_MANY_ATTEMPTS)
         await verify_csrf(request)
         form = await request.form()
         password = form.get("password")
@@ -131,7 +151,7 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
             request.session["auth"] = True
             csrf_token(request)
             return RedirectResponse("/", status_code=303)
-        return render(request, "login.html", error="Wrong password")
+        return render(request, "login.html", error="Wrong password. Try again.")
 
     @app.post("/logout", dependencies=[Depends(require_login_csrf)])
     async def logout(request: Request):
@@ -151,11 +171,18 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
     def live_context(room: RoomHandle) -> dict:
         """What the auto-refreshed region shows: tracker age, admin error banner, table."""
         state = room.tracker.state
+        now = utcnow()
         last_error = None
         if room.admin is not None and room.admin.last_error is not None:
             message, at = room.admin.last_error
-            last_error = (message, datetime.fromtimestamp(at).strftime("%H:%M"))
-        return dict(rows=table_rows(room, utcnow()),
+            # Relative, so players in other time zones read it right.
+            last_error = (for_players(message),
+                          format_last_active(datetime.fromtimestamp(at, timezone.utc), now))
+        rows = table_rows(room, now)
+        return dict(rows=rows,
+                    groups=group_by_player(rows) if rows is not None else None,
+                    summary=summarize(rows, now) if rows is not None else None,
+                    manual=[r for r in rows if r.is_manual] if rows is not None else [],
                     age=max(0, int(time.time() - state.updated_at)) if state else None,
                     stale=bool(state and state.stale), last_error=last_error)
 
@@ -173,7 +200,10 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
     async def table_partial(request: Request):
         room = tracker_room()
         if room is None:
-            return PlainTextResponse(NEEDS_ROOM_LINK)
+            # Keep the refreshing wrapper, so the page recovers when the room comes back.
+            return render(request, "_table.html", rows=None, groups=None, summary=None,
+                          manual=[], age=None, stale=False, last_error=None,
+                          note=NEEDS_ROOM_LINK)
         return render(request, "_table.html", **live_context(room))
 
     @app.get("/slot/{slot_id}/checks", response_class=HTMLResponse,
@@ -181,7 +211,11 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
     async def slot_checks(request: Request, slot_id: int):
         room = tracker_room()
         state = room.tracker.state if room else None
-        if state is None or slot_id not in state.slots:
+        if state is None:
+            # 200, so htmx swaps it in; the panel keeps polling and recovers by itself.
+            return render(request, "_checks.html", slot=SimpleNamespace(slot=slot_id),
+                          checks=[], disabled_reason=TRACKER_NOT_READY, not_ready=True)
+        if slot_id not in state.slots:
             raise HTTPException(status_code=404)
         names = room.watcher.location_names
         row = next(r for r in build_overview(state, names, cfg.manual_games, utcnow())
@@ -229,7 +263,9 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None]) -> FastAP
         checked = result.ok or (slot is not None and location_id in slot.checked)
         check = CheckRow(location_id, names.get(location_id, f"location {location_id}"), checked)
         return render(request, "_check_row.html", slot=slot_view, check=check, sent=result.ok,
-                      error=None if result.ok else result.message, disabled_reason=None)
+                      message=result.message if result.ok else None,
+                      error=None if result.ok else for_players(result.message),
+                      disabled_reason=None)
 
     app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 

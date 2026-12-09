@@ -1,6 +1,7 @@
 import pytest
 
-from bot.admin import ReleasePlan, ReleaseRefused, plan_release, release_disabled_reason
+from bot.admin import (LOCATION_MISMATCH, ReleasePlan, ReleaseRefused, plan_release,
+                       release_disabled_reason)
 from bot.tracker import RoomState, SlotInfo
 
 SHIP_NAMES = [
@@ -59,7 +60,7 @@ def test_bad_name_refused(name):
 
 def test_count_mismatch_disables():
     state = make_state(ship_total=14)
-    msg = "Location set mismatch — release disabled"
+    msg = LOCATION_MISMATCH
     assert release_disabled_reason(state.slots[1], SHIP, None) == msg
     with pytest.raises(ReleaseRefused) as e:
         plan(state, 1, 187641003)

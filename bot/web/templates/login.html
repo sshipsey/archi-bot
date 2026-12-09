@@ -1,13 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Log in - Archipelago{% endblock %}
+{% block title %}Log in · ship-archi{% endblock %}
 {% block content %}
+<header class="topbar">
+  <span class="brand display">ship-archi</span>
+</header>
 <main class="login">
-  <h1>Archipelago</h1>
-  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <h1 class="display">Log in</h1>
+  <p>This is ship-archi's page for our Archipelago run: everyone's progress, and real-life checks to send. Ask in the Discord if you need the password.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="/login">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>Password <input type="password" name="password" autofocus required></label>
-    <button type="submit">Log in</button>
+    <label for="password">Password</label>
+    <input id="password" type="password" name="password" autocomplete="current-password" autofocus required>
+    <button type="submit" class="btn-go">Log in</button>
   </form>
 </main>
 {% endblock %}

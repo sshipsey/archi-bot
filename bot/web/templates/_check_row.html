@@ -1,12 +1,13 @@
-<li id="check-{{ slot.slot }}-{{ check.location_id }}" class="check{% if check.checked %} done{% endif %}">
-  {% if check.checked %}<span class="tick">✓</span>{% else %}<span class="tick"></span>{% endif %}
-  <span class="name">{{ check.name }}</span>
-  {% if sent %}<span class="sent">sent</span>{% endif %}
+<li id="check-{{ slot.slot }}-{{ check.location_id }}" class="check{% if check.checked %} done{% endif %}{% if sent %} just-sent{% endif %}"{% if sent %} data-impeccable-ignore="side-stripe"{% endif %}>
+  <span class="tick" aria-hidden="true">{% if check.checked %}<svg class="icon" viewBox="0 0 16 16"><path d="M2.5 8.5 6.2 12 13.5 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>{% endif %}</span>
+  <span class="name">{{ check.name }}{% if check.checked %}<span class="visually-hidden"> (done)</span>{% endif %}</span>
+  {% if sent %}<span class="sent-note" role="status"><span class="tag-sent">sent!</span> {{ message or "Sent." }}</span>{% endif %}
   {% if not check.checked and not disabled_reason and not hide_release %}
-  <button type="button" class="release"
+  <button type="button" class="release btn-go"
           hx-post="/release" hx-vals='{{ {"slot_id": slot.slot, "location_id": check.location_id}|tojson }}'
           hx-target="closest li" hx-swap="outerHTML" hx-disabled-elt="this"
-          hx-confirm="Release {{ check.name }} for {{ slot.name }}? Its item will be sent to another player right away. This can't be undone.">Release<span class="spinner htmx-indicator"></span></button>
+          data-check="{{ check.name }}" data-slot="{{ slot.name }}" aria-label="Send {{ check.name }} for {{ slot.name }}"
+          hx-confirm="Send {{ check.name }} for {{ slot.name }}? Its item goes to another player right away. This can't be undone.">Send check<span class="spinner htmx-indicator" aria-hidden="true"></span><span class="visually-hidden htmx-indicator"> (sending…)</span></button>
   {% endif %}
-  {% if error %}<span class="error">{{ error }}</span>{% endif %}
+  {% if error %}<span class="error" role="alert">{% if not hide_release %}Not sent: {% endif %}{{ error }}</span>{% endif %}
 </li>
