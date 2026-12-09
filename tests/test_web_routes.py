@@ -250,10 +250,10 @@ def test_overview_summary_and_groups():
     assert 'aria-label="All slots"' in r.text
 
 
-def test_ravecat_is_on_the_pages_with_a_still_frame_for_reduced_motion():
+def test_ravecat_is_on_the_pages_and_always_animated():
     client = make_client(make_room())
     for path in ("/", "/login"):
         html = client.get(path).text
         assert 'src="/static/ravecat.gif"' in html
-        assert 'srcset="/static/ravecat-still.png" media="(prefers-reduced-motion: reduce)"' in html
+        assert "prefers-reduced-motion" not in html  # dances for everyone, by the host's choice
     assert client.get("/static/ravecat.gif").headers["content-type"] == "image/gif"
