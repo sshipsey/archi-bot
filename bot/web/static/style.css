@@ -416,7 +416,8 @@ a.slot-name:hover { color: var(--uv); text-decoration: underline; text-decoratio
 .hints[open] summary::before { transform: rotate(45deg); }
 .hints summary:hover { background: var(--wash); }
 .hints-label { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 14px; padding: 2px 7px; background: var(--acid); border: 1.5px solid var(--ink); }
-.hint-counts { color: var(--ink-2); }
+/* A centred row: avatars sitting on the text baseline would ride high. */
+.hint-counts { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: 0.3em; row-gap: 4px; color: var(--ink-2); }
 .hint-counts strong { color: var(--ink); }
 .hints-body { border-top: 2px solid var(--ink); padding: 4px 12px 10px; }
 .hints h4 { margin: 12px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); }
@@ -436,3 +437,19 @@ a.slot-name:hover { color: var(--uv); text-decoration: underline; text-decoratio
 .hints-found { margin: 8px 0 0; font-size: 13px; }
 .group-flat .hints { margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .hints summary::before { transition: none; } }
+
+/* Blocked on: who holds the items a group is waiting for, in the closed hints strip. */
+.blockers { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 0; }
+.blocker { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-weight: 700; }
+.blockers .sep { margin-right: 6px; }
+
+/* "This is me": a small toggle on each group title; the pinned group moves to the top. */
+.pin-me {
+  align-self: center; margin-left: auto; padding: 3px 9px; font: inherit; font-size: 12px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink); background: var(--paper);
+  border: 1.5px solid var(--ink); cursor: pointer;
+}
+.pin-me:hover { background: var(--wash); }
+.pin-me:focus-visible { outline: 3px solid var(--uv); outline-offset: 2px; }
+.pin-me[aria-pressed="true"] { background: var(--acid); }
+.group.is-mine .group-title .display { background: var(--acid); padding: 0 6px; margin-left: -6px; }

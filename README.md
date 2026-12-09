@@ -28,7 +28,9 @@ Groups are saved per room in `data/groups.json`, so a new room starts ungrouped.
 Below the slot table, **Discord players** links each group to the server members who play it
 (several for shared games, none for guests); the room page then shows their names and avatars.
 Each group also gets a collapsed **Hints** strip listing its unfound hints: items in the group's
-worlds to go and get, and its items waiting in other worlds, priority hints first.
+worlds to go and get, and its items waiting in other worlds, priority hints first. The closed strip
+names who the group is waiting on: the linked Discord person, or the group's name when it has none
+or several. **This is me** on a group title keeps that group at the top, remembered in the browser.
 The bot reads the member list from Discord's API, which needs **Server Members Intent** switched
 on (Developer Portal → Bot → Privileged Gateway Intents). Nobody is messaged.
 

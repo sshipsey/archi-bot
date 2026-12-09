@@ -51,12 +51,22 @@ class HintRow:
     kind: str         # "progression", "useful", "trap" or "" (filler)
 
 
+@dataclass(frozen=True)
+class Blocker:
+    """Who holds items a group is waiting on: a linked Discord person when their group
+    has exactly one, otherwise the group's name (or the slot's, if it has no group)."""
+    label: str
+    person: object = None   # discord_members.Member
+    count: int = 0
+
+
 @dataclass
 class GroupHints:
     """Unfound hints touching a group: items to go and get, and items waited on."""
     to_find: list[HintRow] = field(default_factory=list)   # in the group's worlds
     waiting: list[HintRow] = field(default_factory=list)   # the group's items, in others' worlds
     found: int = 0
+    blockers: list[Blocker] = field(default_factory=list)  # who holds the waiting items
 
     @property
     def any(self) -> bool:
@@ -211,6 +221,14 @@ def attach_hints(groups: list[PlayerGroup], hints: list[tuple[HintInfo, HintRow,
     """Give each group the hints that touch its slots, priority first."""
     def order(r: HintRow):
         return (not r.priority, r.avoid, r.kind != "progression", r.item.lower())
+    owner: dict[str, Blocker] = {}  # slot name -> who to name for it
+    for g in groups:
+        for r in g.rows:
+            if g.name and g.name != EVERYONE_ELSE:
+                person = g.people[0] if len(g.people) == 1 else None
+                owner[r.name] = Blocker(person.name if person else g.name, person)
+            else:
+                owner[r.name] = Blocker(r.name)
     for g in groups:
         names = {r.name for r in g.rows}
         gh = GroupHints()
@@ -226,6 +244,12 @@ def attach_hints(groups: list[PlayerGroup], hints: list[tuple[HintInfo, HintRow,
                 gh.waiting.append(row)
         gh.to_find.sort(key=order)
         gh.waiting.sort(key=order)
+        counts: dict[str, Blocker] = {}
+        for row in gh.waiting:
+            b = owner.get(row.finder, Blocker(row.finder))
+            key = b.label
+            counts[key] = Blocker(b.label, b.person, counts[key].count + 1 if key in counts else 1)
+        gh.blockers = sorted(counts.values(), key=lambda b: (-b.count, b.label.lower()))
         g.hints = gh
 
 

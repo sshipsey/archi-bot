@@ -150,6 +150,49 @@
           if (d && !d.open) d.open = true;
         });
       }
+      // "This is me": the visitor's group, remembered on this device only, moves to the top
+      // of the list (its hints open on first load). Re-applied after every refresh.
+      var ME_KEY = "ship-archi:me";
+      function getMe() { try { return localStorage.getItem(ME_KEY); } catch (e) { return null; } }
+      function setMe(name) {
+        try { if (name) localStorage.setItem(ME_KEY, name); else localStorage.removeItem(ME_KEY); } catch (e) {}
+      }
+      function applyMe(openHintsToo) {
+        var me = getMe();
+        var mine = null;
+        document.querySelectorAll("section.group[data-group]").forEach(function (sec) {
+          var isMine = me !== null && sec.dataset.group === me;
+          sec.classList.toggle("is-mine", isMine);
+          var btn = sec.querySelector(".pin-me");
+          if (btn) {
+            btn.setAttribute("aria-pressed", isMine ? "true" : "false");
+            btn.textContent = isMine ? "Your group · unpin" : "This is me";
+          }
+          if (isMine) mine = sec;
+        });
+        if (!mine) return;
+        var first = document.querySelector("section.group");
+        if (first && first !== mine) first.parentNode.insertBefore(mine, first);
+        if (openHintsToo) {
+          var d = mine.querySelector("details.hints");
+          if (d) { d.open = true; if (d.id) openHints[d.id] = true; }
+        }
+      }
+      body.addEventListener("click", function (evt) {
+        var btn = evt.target.closest && evt.target.closest(".pin-me");
+        if (!btn) return;
+        var sec = btn.closest("section.group");
+        var name = sec && sec.dataset.group;
+        var pinned = btn.getAttribute("aria-pressed") === "true";
+        setMe(pinned ? null : name);
+        applyMe(!pinned);
+        if (!pinned) {
+          window.scrollTo(0, sec.getBoundingClientRect().top + window.scrollY - 16);
+        }
+        btn.focus();
+      });
+      applyMe(true);
+      body.addEventListener("htmx:afterSwap", function () { applyMe(false); });
       body.addEventListener("htmx:afterSettle", function () { applyFilter(); syncToggles(); restoreHints(); });
     })();
   </script>
