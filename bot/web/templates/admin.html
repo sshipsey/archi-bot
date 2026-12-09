@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% from "_brand.html" import brand %}
+{% from "_brand.html" import brand, theme_toggle %}
 {% from "_people.html" import avatars %}
 {% block title %}Player groups · {{ event_title() }} · ship-archi{% endblock %}
 {% block content %}
 <header class="topbar">
   {{ brand() }}
   <a class="room-link" href="/">Back to the room</a>
+  {{ theme_toggle() }}
   <form method="post" action="/logout" class="logout">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button type="submit" class="btn-line">Log out</button>

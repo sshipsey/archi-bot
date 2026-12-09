@@ -132,6 +132,10 @@ Density is tracker density: 42px rows, five columns, every slot on one scrolling
 
 The page rejects the dark Discord-grey dashboard look that most trackers ship, and it stays light: one self-hosted display weight, no images, no build step.
 
+**Dark mode** is the same flyer after dark, not a grey dashboard. The page ground turns purple-black (#131118) and text lilac white (#ece8f3, secondary #bdb5cc, tertiary #958da7); hairlines and washes darken to match. Everything bright stays exactly as bright: the UV band, the acid summary (with its light-theme ink inside), the black dancefloor (darker still, #07060a), and the acid and pink chips and buttons, which keep dark type (`--on-bright`) while their outlines and the Send button's offset turn light against the page. UV as *text* (links, ticks, focus ring, progression items) lifts to #b893ff (`--link`) so it reads on the dark ground; UV as a fill doesn't change. The switch is a bare 36px moon (a sun in dark mode) left of Log out in every header, quieter than the button beside it; the choice is kept in localStorage, and everyone starts on light (the system setting isn't consulted). A tiny head script sets the theme before first paint, so a dark page never flashes white.
+
+The favicon is the ravecat: a 32px square crop of the GIF (`static/favicon.gif`, animated where browsers allow, starting on a purple frame), a static `favicon.ico` for browsers that ask for it, and a 180px `apple-touch-icon.png`.
+
 **Key Characteristics:**
 - White ground; colour concentrated in a purple band and an acid-yellow summary field.
 - Unbounded 800 uppercase for billing (brand, summary numerals, group names, section heads); system sans for everything read.

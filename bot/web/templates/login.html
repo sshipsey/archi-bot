@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% from "_ravecat.html" import ravecat %}
-{% from "_brand.html" import brand %}
+{% from "_brand.html" import brand, theme_toggle %}
 {% block title %}Log in · {{ event_title() }} · ship-archi{% endblock %}
 {% block content %}
 <header class="topbar">
   {{ brand() }}
+  {{ theme_toggle() }}
 </header>
 <main class="login">
   {{ ravecat("cat-greeter", alt="The ravecat, dancing", eager=True) }}

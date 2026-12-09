@@ -3,8 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6b2bd9">
+  <script>
+    // Everyone starts light; a saved dark choice is applied before anything draws, so it never
+    // flashes white.
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("ship-archi:theme"); } catch (e) {}
+      document.documentElement.dataset.theme = t === "dark" ? "dark" : "light";
+    })();
+  </script>
   <title>{% block title %}{{ event_title() }} · ship-archi{% endblock %}</title>
   <link rel="preload" href="/static/fonts/unbounded-800-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/static/favicon.gif" type="image/gif">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js"></script>
 </head>
@@ -26,6 +38,23 @@
   <script>
     (function () {
       var body = document.body;
+
+      // Dark mode switch: remembered on this device. Everyone starts on light.
+      var THEME_KEY = "ship-archi:theme";
+      function syncThemeButtons() {
+        var dark = document.documentElement.dataset.theme === "dark";
+        document.querySelectorAll(".theme-toggle").forEach(function (b) {
+          b.setAttribute("aria-pressed", dark ? "true" : "false");
+        });
+      }
+      body.addEventListener("click", function (evt) {
+        if (!evt.target.closest || !evt.target.closest(".theme-toggle")) return;
+        var next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+        syncThemeButtons();
+      });
+      syncThemeButtons();
 
       // Sending a check is irreversible: confirm in our own dialog, naming what goes out.
       var dialog = document.getElementById("confirm");

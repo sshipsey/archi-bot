@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% from "_brand.html" import brand %}
+{% from "_brand.html" import brand, theme_toggle %}
 {% block content %}
 <header class="topbar">
   {{ brand() }}
   {% if room_id %}<a class="room-link" href="https://archipelago.gg/room/{{ room_id }}" target="_blank" rel="noopener">Room on archipelago.gg</a>{% endif %}
   {% if is_admin %}<a class="room-link" href="/admin">Player groups</a>{% endif %}
+  {{ theme_toggle() }}
   <form method="post" action="/logout" class="logout">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button type="submit" class="btn-line">Log out</button>

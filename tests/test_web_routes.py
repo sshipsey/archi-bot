@@ -295,3 +295,22 @@ def test_dancefloor_bar_shows_room_progress_and_sets_the_cat_speed():
     assert f"--cat-dur: {pr.cat_secs}s" in html and "ravecat-strip.webp" in html
     assert "cat-sticker" not in html   # the bar's cat replaces the summary sticker
     assert "checks done ·" not in html  # the old summary stat moved into the bar
+
+
+def test_favicon_is_the_ravecat_and_needs_no_login():
+    client = make_client(make_room())
+    r = client.get("/favicon.ico")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/x-icon"
+    html = client.get("/login").text
+    assert 'rel="icon" href="/static/favicon.gif"' in html and "apple-touch-icon" in html
+    assert client.get("/static/favicon.gif").headers["content-type"] == "image/gif"
+
+
+def test_dark_mode_switch_sits_in_every_header_and_theme_is_set_before_paint():
+    client = make_client(make_room())
+    for path in ("/", "/login"):
+        html = client.get(path).text
+        assert html.count('class="theme-toggle"') == 1 and 'aria-label="Dark mode"' in html
+        head = html.split("</head>")[0]
+        assert "ship-archi:theme" in head and "documentElement.dataset.theme" in head
+        assert "prefers-color-scheme" not in html   # everyone starts light, whatever the system says

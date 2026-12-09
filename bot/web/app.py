@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from typing import Callable
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
@@ -393,6 +393,12 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
         log.info("discord links saved for room %s: %s", state.room_id,
                  {g.name: list(g.discord) for g in updated if g.discord})
         return RedirectResponse("/admin?linked=1#discord", status_code=303)
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon() -> FileResponse:
+        # Browsers ask for this before reading the page's own icon links.
+        return FileResponse(BASE_DIR / "static" / "favicon.ico", media_type="image/x-icon",
+                            headers={"Cache-Control": "public, max-age=604800"})
 
     app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
