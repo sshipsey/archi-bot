@@ -122,7 +122,9 @@ The group's mascot, the dancing ravecat (`static/ravecat.gif`, self-hosted, plac
 
 Linked Discord members appear as square avatars in a 2px ink frame (overlapping slightly when a shared group has several): 30px with names beside group titles, 22px on real-life cards and next to Last active. Avatars load from Discord's CDN by the host's choice.
 
-Hints live per group in a collapsed strip (acid HINTS label, counts) so nobody scrolls past other people's hints; opening one keeps it open across the 30s refresh. Inside: "go get these" then "waiting on others", priority first with an acid tag, avoid hints greyed, progression items in UV, traps in error red.
+Hints live per group in a collapsed strip (acid HINTS label, counts) so nobody scrolls past other people's hints; opening one keeps it open across the 30s refresh. Inside: "go get these" then "waiting on others", priority first with an acid tag, avoid hints greyed, progression items in UV, traps in error red. The closed strip ends "N waiting on" plus who holds those items: a person's avatar and name when their group has one linked Discord member, else the group (or slot) name, most hints first.
+
+"This is me" is a small outlined uppercase toggle at the end of each group title (not Everyone else, not the flat list). Pressed, it turns acid, reads "Your group · unpin", highlights the group name in acid, moves the group to the top and opens its hints on load. It's stored in localStorage only.
 
 Density is tracker density: 42px rows, five columns, every slot on one scrolling page, grouped by player once the host has set groups. Colour is loud in exactly two horizontal fields at the top and quiet everywhere else, so the eye lands on the room's standing first and then reads rows without noise. Hot pink is held back for the one irreversible action and its success. Everything is square-cornered, outlined in 2px ink, and lit by hard offset shadows only where something can be pressed or has just happened.
 

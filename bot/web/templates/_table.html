@@ -84,11 +84,12 @@
 
   {% for g in groups %}
   {% if g.name %}
-  <section class="group" aria-labelledby="group-{{ loop.index }}">
+  <section class="group" aria-labelledby="group-{{ loop.index }}"{% if g.name != "Everyone else" %} data-group="{{ g.name }}"{% endif %}>
     <h3 id="group-{{ loop.index }}" class="group-title">
       <span class="display">{{ g.name }}</span>
       {{ avatars(g.people, "people-md", names=True) }}
       <span class="group-meta">{{ g.rows|length }} slot{{ "s" if g.rows|length != 1 }} · {{ "{:,}".format(g.done) }} / {{ "{:,}".format(g.total) }} checks{% if g.goals %} · {{ g.goals }} goal{{ "s" if g.goals != 1 }}{% endif %}</span>
+      {% if g.name != "Everyone else" %}<button type="button" class="pin-me" aria-pressed="false" title="Keep this group at the top on this device">This is me</button>{% endif %}
     </h3>
   {% else %}
   <section class="group group-flat" aria-label="All slots">
@@ -101,7 +102,9 @@
       <span class="hint-counts">
         {%- if gh.to_find %}<strong>{{ gh.to_find|length }}</strong> to find{% endif %}
         {%- if gh.to_find and gh.waiting %} · {% endif %}
-        {%- if gh.waiting %}<strong>{{ gh.waiting|length }}</strong> waiting on others{% endif -%}
+        {%- if gh.waiting %}<strong>{{ gh.waiting|length }}</strong> waiting on
+          <span class="blockers">{% for b in gh.blockers %}<span class="blocker" title="{{ b.count }} hint{{ 's' if b.count != 1 }}">{% if b.person %}{{ avatars([b.person], "people-sm") }}<span aria-hidden="true">{{ b.label }}</span>{% else %}{{ b.label }}{% endif %}</span>{% if not loop.last %}<span class="sep">, </span>{% endif %}{% endfor %}</span>
+        {%- endif -%}
       </span>
     </summary>
     <div class="hints-body">

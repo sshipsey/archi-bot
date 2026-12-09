@@ -140,3 +140,12 @@ def test_member_problems_show_on_admin_and_dont_break_the_room_page(tmp_path):
     assert "Switch on Server Members Intent" in client.get("/admin").text
     r = client.get("/")
     assert r.status_code == 200 and "cdn.discordapp.com" not in r.text
+
+
+def test_named_groups_get_a_this_is_me_pin_but_everyone_else_does_not(tmp_path):
+    client, store = client_for(tmp_path, PASSWORD)
+    assert 'class="pin-me"' not in client.get("/").text   # no groups: one flat list, nothing to pin
+    store.save("room", [Group("Frank", ("Frank_IRL",))])
+    html = client.get("/").text
+    assert html.count('class="pin-me"') == 1 and 'data-group="Frank"' in html
+    assert 'data-group="Everyone else"' not in html

@@ -44,3 +44,30 @@ def test_attach_hints_splits_to_find_and_waiting_per_group():
     assert [h.item for h in hero.hints.to_find] == ["Protein Bar"]
     assert [h.item for h in hero.hints.waiting] == ["Hookshot"]
     assert hero.hints.found == 1 and rest.name == "Everyone else" and rest.hints.found == 1
+
+
+def test_blockers_name_the_person_or_the_group():
+    from bot.discord_members import Member
+    state = make_state()
+    # Link (slot 3) waits on two items in Ship_IRL's world and one in Frank_IRL's.
+    state.hints = [HintInfo(3, 1, 187641003, 500, False), HintInfo(3, 1, 187641004, 500, False),
+                   HintInfo(3, 2, 999, 500, False)]
+    steve = Member("1", "Steve", "steve", "https://cdn/1.png")
+    people = {"1": steve, "2": Member("2", "Anna", "anna", "a"), "3": Member("3", "CC", "cc", "c")}
+    groups = group_slots(build_overview(state, NAMES, None, NOW),
+                         [Group("Steve", ("Ship_IRL",), ("1",)), Group("Hero", ("Link",)),
+                          Group("Farmers", ("Frank_IRL",), ("2", "3"))], people)
+    attach_hints(groups, hint_rows(state, ITEMS, NAMES))
+    hero = groups[1]
+    assert [(b.label, b.person, b.count) for b in hero.hints.blockers] == \
+        [("Steve", steve, 2), ("Farmers", None, 1)]   # one person: them; two people: the group
+
+
+def test_blockers_use_the_slot_name_for_everyone_else():
+    state = make_state()
+    state.hints = [HintInfo(3, 2, 999, 500, False)]   # Link waits on Frank_IRL, who has no group
+    groups = group_slots(build_overview(state, NAMES, None, NOW), [Group("Hero", ("Link",))])
+    attach_hints(groups, hint_rows(state, ITEMS, NAMES))
+    hero, rest = groups
+    assert rest.name == "Everyone else"
+    assert [b.label for b in hero.hints.blockers] == ["Frank_IRL"]
