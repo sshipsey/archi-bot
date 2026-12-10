@@ -5,8 +5,10 @@ per point:
 
     {"AbC123": [[1765324800, 5585, 17587], ...]}
 
-The tracker poll offers a point every 30 seconds; one is kept every hour, and a quiet stretch
-(the same count twice running) just moves its last point forward, so the file stays small.
+The tracker poll offers a point every 30 seconds; one is kept every 10 minutes, and a quiet
+stretch (the same count twice running) just moves its last point forward, so the file stays
+small. Past MAX_POINTS the oldest half is thinned to hourly, so the start of the event is
+coarsened rather than lost.
 Recording only runs once /start has kicked the room off (see main.py), which also wipes any
 earlier points. The graph works in whole days in the event's time zone, cut from these points.
 """
@@ -15,13 +17,15 @@ from __future__ import annotations
 import json
 import logging
 import os
+from bisect import bisect_right
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, tzinfo
 
 log = logging.getLogger(__name__)
 
-SAVE_EVERY = 60 * 60
-MAX_POINTS = 20000
+SAVE_EVERY = 10 * 60
+MAX_POINTS = 20000      # past this the oldest half is thinned to one point an hour
+MAX_LINE = 500          # most vertices in the drawn line
 
 
 @dataclass(frozen=True)
@@ -68,7 +72,8 @@ class HistoryStore:
             pts[-1] = Point(at, done, total)  # nothing happened: move the last point on
         else:
             pts.append(Point(at, done, total))
-            del pts[:-MAX_POINTS]
+            if len(pts) > MAX_POINTS:
+                _thin_oldest(pts)
         self._save()
 
     def reset(self, room_id: str) -> None:
@@ -102,15 +107,33 @@ class Series:
     samples: list[tuple[float, int]]       # (unix time, checks done), oldest first
     marks: list[float]                     # the times worth a label on the time axis
     gained_today: int
+    line: list[tuple[float, int]]          # the finer points the line is drawn through
 
 
-def _done_at(points: list[Point], at: float) -> int:
-    done = points[0].done
-    for p in points:
-        if p.at > at:
-            break
-        done = p.done
-    return done
+def _thin_oldest(pts: list[Point]) -> None:
+    """Shrink the oldest half to the last point of each hour, in place."""
+    half = len(pts) // 2
+    hourly: dict[int, Point] = {}
+    for p in pts[:half]:
+        hourly[int(p.at // 3600)] = p
+    pts[:half] = hourly.values()
+    del pts[:-MAX_POINTS]   # only if thinning wasn't enough: drop the very oldest
+
+
+def _thin_line(line: list[tuple[float, int]], limit: int) -> list[tuple[float, int]]:
+    """At most about `limit` vertices: the last one in each equal slice of time, plus the first.
+
+    The total only goes up, so a slice's last value is exact at its edge and spikes survive.
+    """
+    if len(line) <= limit:
+        return line
+    t0, t1 = line[0][0], line[-1][0]
+    width = (t1 - t0) / (limit - 1) or 1.0
+    last: dict[int, tuple[float, int]] = {}
+    for t, d in line:
+        last[int((t - t0) / width)] = (t, d)
+    out = list(last.values())
+    return out if out[0] == line[0] else [line[0]] + out
 
 
 def _boundaries(start: float, now: float, hours: int, tz: tzinfo) -> list[float]:
@@ -137,21 +160,42 @@ def series(points: list[Point], now_done: int, now: float, tz: tzinfo) -> Series
     if not points or now <= points[0].at:
         return None
     start = points[0].at
+    times = [p.at for p in points]
+
+    def done_at(at: float) -> int:
+        i = bisect_right(times, at) - 1
+        return points[max(i, 0)].done
+
     for hours in STEPS:
         grid = _boundaries(start, now, hours, tz)
         if len(grid) + 2 <= MAX_SAMPLES or hours == STEPS[-1]:
             break
-    samples = [(start, points[0].done)] + [(t, _done_at(points, t)) for t in grid] + [(now, now_done)]
-    # never let a stale saved point draw the line backwards past the live count
-    samples = [(t, min(d, now_done)) for t, d in samples]
-    # and only ever up: a total that dipped (a bad poll) is held at its high-water mark
-    high = 0
-    for i, (t, d) in enumerate(samples):
-        high = max(high, d)
-        samples[i] = (t, high)
+    def only_up(rows: list[tuple[float, int]]) -> list[tuple[float, int]]:
+        # never past the live count, and never down: a dip (a bad poll) holds the high-water mark
+        out, high = [], 0
+        for t, d in rows:
+            high = max(high, min(d, now_done))
+            out.append((t, high))
+        return out
+
+    fine = only_up([(p.at, p.done) for p in points if start <= p.at < now] + [(now, now_done)])
+    fine_times = [t for t, _ in fine]
+
+    def on_line(at: float) -> int:
+        """The line's height at `at`, so a marker sits exactly on it."""
+        i = bisect_right(fine_times, at)
+        if i == 0:
+            return fine[0][1]
+        if i == len(fine):
+            return fine[-1][1]
+        (t0, d0), (t1, d1) = fine[i - 1], fine[i]
+        return round(d0 + (d1 - d0) * (at - t0) / (t1 - t0)) if t1 > t0 else d1
+
+    samples = [fine[0]] + [(t, on_line(t)) for t in grid] + [(now, now_done)]
+    line = _thin_line(fine, MAX_LINE)
     # Label the day changes when the graph spans a few; otherwise a spread of hours.
     midnights = [t for t in grid if datetime.fromtimestamp(t, tz).hour == 0]
     pool = midnights if hours < 24 and len(midnights) >= 2 else grid
     marks = pool[::max(1, -(-len(pool) // 7))]
     midnight = datetime.combine(datetime.fromtimestamp(now, tz).date(), time.min, tz).timestamp()
-    return Series(hours, samples, marks, max(0, now_done - _done_at(points, midnight)))
+    return Series(hours, samples, marks, max(0, now_done - done_at(midnight)), line)
