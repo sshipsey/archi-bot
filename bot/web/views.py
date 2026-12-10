@@ -329,7 +329,7 @@ class ChartPoint:
 @dataclass(frozen=True)
 class ProgressChart:
     points: list[ChartPoint]
-    line: str                                  # "x,y" pairs on a 100x100 grid, y down
+    line: str                                  # "x,y" pairs on a 100x100 grid, y down; finer than points
     yticks: list[tuple[float, str]]            # (percent up, label)
     xlabels: list[tuple[float, str]]           # (percent across, label)
     step_label: str
@@ -379,7 +379,8 @@ def build_chart(points: list[Point], done: int, total: int, now: float,
                 else _hour(dt))
         labels.append(((t - t0) / span * 100, text))
     return ProgressChart(
-        out, " ".join(f"{p.x:.2f},{100 - p.y:.2f}" for p in out),
+        out, " ".join(f"{(t - t0) / span * 100:.2f},{100 - d / ceiling * 100:.2f}"
+                      for t, d in sr.line),
         [(v / ceiling * 100, _short_count(v)) for v in range(0, ceiling + 1, step)],
         labels, STEP_LABELS[sr.step], sr.gained_today)
 

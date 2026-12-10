@@ -109,3 +109,41 @@ def test_labels_fall_on_day_changes_when_the_graph_spans_days():
     assert [datetime.fromtimestamp(t, NY).strftime("%d %H") for t in s.marks] == ["08 00", "09 00"]
     short = series(hourly(9, 8, 14, 0, 10), now_done=70, now=at(9, 14, 30), tz=NY)
     assert 1 <= len(short.marks) <= 7
+
+
+def test_markers_sit_on_the_drawn_line():
+    pts = [Point(at(9, 8), 0, 100), Point(at(9, 8, 50), 30, 100), Point(at(9, 9, 10), 60, 100)]
+    s = series(pts, now_done=60, now=at(9, 9, 20), tz=NY)
+    nine = next(d for t, d in s.samples if t == at(9, 9))
+    assert 30 < nine < 60     # between the 8:50 and 9:10 points, as the line is
+
+
+def test_the_line_keeps_ten_minute_detail_but_markers_stay_coarse():
+    pts = [Point(at(9, 8) + i * 600, i * 5, 1000) for i in range(30)]
+    s = series(pts, now_done=150, now=at(9, 8) + 30 * 600, tz=NY)
+    assert len(s.line) == 31 and len(s.samples) <= 8 and s.step == 1
+
+
+def test_a_long_line_is_thinned_but_keeps_both_ends_and_the_spike():
+    from bot.history import MAX_LINE
+    pts = [Point(at(1, 0) + i * 600, i if i < 2000 else i + 5000, 90000) for i in range(4000)]
+    s = series(pts, now_done=9000, now=at(1, 0) + 4000 * 600, tz=NY)
+    assert len(s.line) <= MAX_LINE + 1
+    assert s.line[0][1] == 0 and s.line[-1][1] == 9000
+    ds = [d for _, d in s.line]
+    assert ds == sorted(ds) and max(b - a for a, b in zip(ds, ds[1:])) >= 5000   # the jump survives
+
+
+def test_past_the_cap_the_oldest_points_are_thinned_not_dropped(tmp_path):
+    import bot.history as h
+    store = HistoryStore(str(tmp_path / "h.json"), save_every=0)
+    cap = h.MAX_POINTS
+    try:
+        h.MAX_POINTS = 40
+        for i in range(60):
+            store.record("r", i, 100, 1000.0 + i * 600)   # a point every 10 minutes
+    finally:
+        h.MAX_POINTS = cap
+    pts = store.points("r")
+    assert len(pts) <= 41 and pts[0].at < 1000.0 + 3600     # the start of the event is still there
+    assert pts[-1].done == 59
