@@ -28,6 +28,7 @@ from .web.app import create_app
 from .web.groups import GroupStore
 from .web.views import event_title
 from .discord_members import MemberDirectory
+from .history import HistoryStore
 from .kickoff import Frame, KickoffStore, link_message, run_countdown
 
 logging.basicConfig(level=logging.INFO)
@@ -38,6 +39,7 @@ DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 STORE_PATH = os.path.join(DATA_DIR, "watched.json")
 GROUPS_PATH = os.path.join(DATA_DIR, "groups.json")
 KICKOFF_PATH = os.path.join(DATA_DIR, "started.json")
+HISTORY_PATH = os.path.join(DATA_DIR, "history.json")
 
 intents = discord.Intents.default()
 client = discord.Client(intents=intents)
@@ -45,6 +47,13 @@ tree = app_commands.CommandTree(client)
 
 conf = load_config()
 rooms: dict[int, RoomHandle] = {}  # channel_id -> handle
+history = HistoryStore(HISTORY_PATH)
+
+
+def record_progress(state) -> None:
+    """The progress graph only starts once /start has kicked the room off."""
+    if KickoffStore(KICKOFF_PATH).started_at(state.room_id):
+        history.record_state(state)
 
 
 def load_store() -> dict:
@@ -90,7 +99,7 @@ def parse_watch_target(server: str, port: int | None) -> dict:
 def start_room(channel_id: int, cfg: dict, conf: Config) -> RoomHandle:
     on_event = make_event_handler(channel_id)
     if "room_id" in cfg:
-        tracker = TrackerClient(conf.ap_web_base, cfg["room_id"])
+        tracker = TrackerClient(conf.ap_web_base, cfg["room_id"], on_state=record_progress)
         host = urlparse(conf.ap_web_base).hostname or "archipelago.gg"
         # the resolver sets the real port before each connect
         watcher = APWatcher(host, 0, cfg["slot"], cfg.get("password"), on_event,
@@ -225,6 +234,7 @@ async def start(interaction: discord.Interaction):
     except discord.HTTPException:
         kickoffs.release(key)   # nothing went out, so let them try again
         raise
+    history.reset(key)   # the progress graph counts from the kick-off
 
     async def show(frame: Frame):   # a message per count, so latecomers find them all in the history
         await interaction.followup.send(embed=frame_embed(frame))
@@ -263,7 +273,7 @@ async def on_ready():
 
 def build_web_server(conf: Config) -> uvicorn.Server:
     app = create_app(conf, lambda: select_web_room(rooms, conf.web_room_channel),
-                     GroupStore(GROUPS_PATH), MemberDirectory(client))
+                     GroupStore(GROUPS_PATH), MemberDirectory(client), history)
     return uvicorn.Server(uvicorn.Config(
         app, host="127.0.0.1", port=conf.web_port, proxy_headers=True,
         forwarded_allow_ips="127.0.0.1", log_level="info"))

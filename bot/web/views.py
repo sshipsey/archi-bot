@@ -1,11 +1,14 @@
 """View models for the overview table and a manual slot's check list."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from bot.admin import release_disabled_reason
 from bot.config import is_manual_game
+from bot.history import Point, series
 from bot.tracker import HintInfo, RoomState
 from bot.web.groups import Group
 
@@ -309,6 +312,76 @@ class RoomProgress:
     @property
     def left(self) -> int:
         return max(0, self.total - self.done)
+
+
+EVENT_TZ = ZoneInfo("America/New_York")  # the graph's hours and days are US East
+STEP_LABELS = {1: "every hour", 4: "every 4 hours", 8: "every 8 hours", 24: "daily"}
+
+
+@dataclass(frozen=True)
+class ChartPoint:
+    x: float        # percent across the plot
+    y: float        # percent up the plot
+    tip: str
+    latest: bool
+
+
+@dataclass(frozen=True)
+class ProgressChart:
+    points: list[ChartPoint]
+    line: str                                  # "x,y" pairs on a 100x100 grid, y down
+    yticks: list[tuple[float, str]]            # (percent up, label)
+    xlabels: list[tuple[float, str]]           # (percent across, label)
+    step_label: str
+    gained_today: int
+
+
+def _short_count(n: int) -> str:
+    return f"{n:,}" if n < 1000 else f"{n / 1000:g}k"
+
+
+def _axis(top: int) -> tuple[int, int]:
+    """A round step and ceiling for the checks axis: about four gridlines, none wasted."""
+    raw = max(top, 1) / 4
+    mag = 10 ** math.floor(math.log10(raw))
+    step = next(m * mag for m in (1, 2, 2.5, 5, 10) if m * mag >= raw)
+    step = max(1, int(step))
+    return step, -(-max(top, 1) // step) * step
+
+
+def _hour(dt: datetime) -> str:
+    return f"{dt.hour % 12 or 12}{'a' if dt.hour < 12 else 'p'}"
+
+
+def build_chart(points: list[Point], done: int, total: int, now: float,
+                tz: ZoneInfo = EVENT_TZ) -> ProgressChart | None:
+    """The room's running total as a line over time; None before any history."""
+    sr = series(points, done, now, tz)
+    if sr is None:
+        return None
+    t0 = sr.samples[0][0]
+    span = now - t0
+    step, ceiling = _axis(max(d for _, d in sr.samples))
+    out = []
+    for i, (t, d) in enumerate(sr.samples):
+        dt = datetime.fromtimestamp(t, tz)
+        when = (f"{dt.strftime('%a')} {dt.strftime('%b')} {dt.day}" if sr.step == 24
+                else f"{dt.strftime('%a')} {dt.strftime('%b')} {dt.day}, {_hour(dt)}m")
+        pct = d * 100 // total if total else 0
+        out.append(ChartPoint(x=(t - t0) / span * 100, y=d / ceiling * 100,
+                              tip=f"{when}: {d:,} checks ({pct}%)" if i < len(sr.samples) - 1
+                              else f"Now: {d:,} checks ({pct}%)",
+                              latest=i == len(sr.samples) - 1))
+    labels = []
+    for t in sr.marks:
+        dt = datetime.fromtimestamp(t, tz)
+        text = (f"{dt.strftime('%a')} {dt.day}" if sr.step == 24 or dt.hour == 0
+                else _hour(dt))
+        labels.append(((t - t0) / span * 100, text))
+    return ProgressChart(
+        out, " ".join(f"{p.x:.2f},{100 - p.y:.2f}" for p in out),
+        [(v / ceiling * 100, _short_count(v)) for v in range(0, ceiling + 1, step)],
+        labels, STEP_LABELS[sr.step], sr.gained_today)
 
 
 def summarize(rows: list[SlotRow], now: datetime) -> RoomSummary:

@@ -68,8 +68,36 @@
       <div class="floor-conga" aria-hidden="true">{% for i in range(5) %}<span class="cat-run" style="--i: {{ i }}"><img src="/static/ravecat-strip.webp" alt="" width="4928" height="156"></span>{% endfor %}</div>
       {% endif %}
     </div>
-    <p class="floor-stage"><strong class="display">{{ pr.stage_name }}</strong>
-      <span>{% if pr.complete %}Every check in the room is done. We did it.{% elif pr.done == 0 %}Waiting for the first check.{% else %}{{ "{:,}".format(pr.left) }} to go{% endif %}</span></p>
+    {% if chart %}
+    <div class="floor-graph" role="img" aria-label="Checks done over time: {{ '{:,}'.format(pr.done) }} so far, {{ chart.gained_today }} today">
+      <div class="gr-plot">
+        <div class="gr-area">
+          {%- for v, label in chart.yticks %}
+          <span class="gr-tick" style="bottom: {{ '%.2f'|format(v) }}%"><i>{{ label }}</i></span>
+          {%- endfor %}
+          <svg class="gr-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ chart.line }}" vector-effect="non-scaling-stroke"/></svg>
+          {%- for p in chart.points %}
+          <span class="gr-dot{% if p.latest %} is-now{% endif %}" style="left: {{ '%.2f'|format(p.x) }}%; bottom: {{ '%.2f'|format(p.y) }}%" title="{{ p.tip }}"></span>
+          {%- endfor %}
+          {%- for x, label in chart.xlabels %}
+          <span class="gr-xlab" style="left: {{ '%.2f'|format(x) }}%">{{ label }}</span>
+          {%- endfor %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+    <div class="floor-foot">
+      <p class="floor-stage"><strong class="display">{{ pr.stage_name }}</strong>
+        <span>{% if pr.complete %}Every check in the room is done. We did it.{% elif pr.done == 0 %}Waiting for the first check.{% else %}{{ "{:,}".format(pr.left) }} to go{% endif %}</span></p>
+      {% if chart %}
+      <p class="gr-note"><strong class="display">Checks over time</strong>
+        <span>{% if chart.gained_today %}+{{ "{:,}".format(chart.gained_today) }} today{% else %}Nothing yet today{% endif %} · a point {{ chart.step_label }}</span></p>
+      <div class="floor-switch" role="group" aria-label="Show room progress as">
+        <button type="button" data-floor-view="bar" aria-pressed="true">Bar</button>
+        <button type="button" data-floor-view="graph" aria-pressed="false">Graph</button>
+      </div>
+      {% endif %}
+    </div>
   </section>
 
   {% if manual %}

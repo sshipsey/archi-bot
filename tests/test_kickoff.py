@@ -93,3 +93,17 @@ def test_start_fires_once_then_refuses_and_posts_the_site_link(tmp_path):
     _run_start(tmp_path, second, {7: MagicMock()}, cfg)
     assert "already been kicked off" in second.response.send_message.call_args.args[0]
     assert not second.followup.send.called
+
+
+def test_progress_is_only_recorded_once_the_room_has_kicked_off(tmp_path):
+    from types import SimpleNamespace
+    from bot.history import HistoryStore, Point
+    state = SimpleNamespace(room_id="r1", updated_at=100.0,
+                            slots={1: SimpleNamespace(checked={1, 2}, total=10)})
+    with patch.object(main, "KICKOFF_PATH", str(tmp_path / "started.json")), \
+            patch.object(main, "history", HistoryStore(str(tmp_path / "h.json"))):
+        main.record_progress(state)
+        assert main.history.points("r1") == []       # no /start yet
+        KickoffStore(main.KICKOFF_PATH).claim("r1", "1")
+        main.record_progress(state)
+        assert main.history.points("r1") == [Point(100.0, 2, 10)]

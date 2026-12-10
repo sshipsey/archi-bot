@@ -314,3 +314,21 @@ def test_dark_mode_switch_sits_in_every_header_and_theme_is_set_before_paint():
         head = html.split("</head>")[0]
         assert "ship-archi:theme" in head and "documentElement.dataset.theme" in head
         assert "prefers-color-scheme: dark" in head   # first visit follows the system setting
+
+
+def test_progress_graph_needs_history_and_has_a_switch(tmp_path):
+    from bot.history import HistoryStore
+    plain = make_client(make_room()).get("/").text
+    assert 'class="floor-graph"' not in plain and 'data-floor-view="bar"' not in plain
+
+    store = HistoryStore(str(tmp_path / "h.json"))
+    store.record("room", 1, 237, time.time() - 3 * 86400)
+    cfg = Config(web_password=PASSWORD, web_secret_key="s3cret",
+                 ap_server_password=None, manual_games=None, web_cookie_secure=False)
+    client = TestClient(create_app(cfg, lambda: make_room(), None, None, store))
+    html = client.get("/login").text
+    client.post("/login", data={"password": PASSWORD,
+                                "csrf": re.search(r'name="csrf" value="([^"]+)"', html).group(1)})
+    page = client.get("/").text
+    assert 'class="floor-graph"' in page and page.count('class="gr-dot') >= 3
+    assert 'data-floor-view="graph"' in page and 'data-floor-view="bar"' in page

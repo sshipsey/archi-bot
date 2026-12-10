@@ -23,7 +23,7 @@ from bot.config import Config
 from bot.room import RoomHandle
 from bot.discord_members import MembersUnavailable
 from bot.web.groups import Group, GroupStore, groups_from_assignments
-from bot.web.views import (CheckRow, RoomProgress, SlotRow, attach_hints, build_checks, build_overview,
+from bot.web.views import (CheckRow, build_chart, RoomProgress, SlotRow, attach_hints, build_checks, build_overview,
                            event_title, format_last_active, group_slots, hint_rows, summarize,
                            utcnow)
 
@@ -67,11 +67,13 @@ class CsrfFailed(Exception):
 
 
 def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
-               group_store: GroupStore | None = None, members=None) -> FastAPI:
+               group_store: GroupStore | None = None, members=None,
+               history=None) -> FastAPI:
     """group_store holds the player groups; without one, the overview is one flat list.
 
     members (a discord_members.MemberDirectory) supplies Discord names and avatars for the
     users linked to groups; without one, the site just shows no Discord people.
+    history (a history.HistoryStore) feeds the progress graph; without one there's no graph.
     """
     secret_key = cfg.web_secret_key
     if secret_key is None:
@@ -235,7 +237,11 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
         # Who plays each slot, for the real-life cards and the "last active" line.
         people_by_slot = {r.name: g.people for g in grouped or [] for r in g.rows if g.people}
         summary = summarize(rows, now) if rows is not None else None
-        return dict(rows=rows, groups=grouped, people_by_slot=people_by_slot,
+        chart = None
+        if history is not None and summary is not None:
+            chart = build_chart(history.points(state.room_id), summary.done, summary.total,
+                                time.time())
+        return dict(rows=rows, groups=grouped, chart=chart, people_by_slot=people_by_slot,
                     tracker_base=tracker_base(state),
                     summary=summary,
                     progress=RoomProgress(summary.done, summary.total) if summary else None,

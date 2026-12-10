@@ -233,6 +233,28 @@
       }
       syncFloor();
       body.addEventListener("htmx:afterSettle", syncFloor);
+      // Bar or graph: one choice for the whole panel, remembered on this device and put back
+      // after each 30s redraw.
+      var FLOOR_VIEW_KEY = "ship-archi:floor-view";
+      function applyFloorView() {
+        var floor = document.querySelector(".floor");
+        if (!floor) return;
+        var view = null;
+        try { view = localStorage.getItem(FLOOR_VIEW_KEY); } catch (e) {}
+        view = view === "graph" && floor.querySelector(".floor-graph") ? "graph" : "bar";
+        floor.dataset.view = view;
+        floor.querySelectorAll("[data-floor-view]").forEach(function (b) {
+          b.setAttribute("aria-pressed", String(b.dataset.floorView === view));
+        });
+      }
+      body.addEventListener("click", function (evt) {
+        var b = evt.target.closest && evt.target.closest("[data-floor-view]");
+        if (!b) return;
+        try { localStorage.setItem(FLOOR_VIEW_KEY, b.dataset.floorView); } catch (e) {}
+        applyFloorView();
+      });
+      applyFloorView();
+      body.addEventListener("htmx:afterSwap", applyFloorView);
       applyMe(true);
       body.addEventListener("htmx:afterSwap", function () { applyMe(false); });
       body.addEventListener("htmx:afterSettle", function () { applyFilter(); syncToggles(); restoreHints(); });
