@@ -332,3 +332,9 @@ def test_progress_graph_needs_history_and_has_a_switch(tmp_path):
     page = client.get("/").text
     assert 'class="floor-graph"' in page and page.count('class="gr-dot') >= 3
     assert 'data-floor-view="graph"' in page and 'data-floor-view="bar"' in page
+
+
+def test_header_links_to_the_rooms_sphere_tracker():
+    html = make_client(make_room()).get("/").text
+    assert 'href="https://archipelago.gg/sphere_tracker/tracker"' in html
+    assert 'href="https://archipelago.gg/room/room"' in html

@@ -213,6 +213,10 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
         """archipelago.gg's per-slot tracker page, minus the slot number (team 0 only)."""
         return f"{cfg.ap_web_base.rstrip('/')}/tracker/{state.tracker_id}/0/" if state else None
 
+    def sphere_url(state) -> str | None:
+        """archipelago.gg's sphere tracker for the room: which checks open up in which order."""
+        return f"{cfg.ap_web_base.rstrip('/')}/sphere_tracker/{state.tracker_id}" if state else None
+
     async def live_context(room: RoomHandle) -> dict:
         """What the auto-refreshed region shows: tracker age, admin error banner, table."""
         state = room.tracker.state
@@ -256,6 +260,7 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
             return PlainTextResponse(NEEDS_ROOM_LINK)
         state = room.tracker.state
         return render(request, "overview.html", room_id=state.room_id if state else None,
+                      sphere_url=sphere_url(state),
                       is_admin=bool(request.session.get("admin")), **await live_context(room))
 
     @app.get("/partials/table", response_class=HTMLResponse,
