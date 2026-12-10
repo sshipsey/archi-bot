@@ -573,8 +573,41 @@ a.slot-name:hover { color: var(--link); text-decoration: underline; text-decorat
 .cat-run img { display: block; width: 2800%; height: 100%; max-width: none; animation: cat-frames var(--cat-dur, 2.8s) steps(28) infinite; }
 @keyframes cat-frames { to { transform: translateX(-100%); } }
 
-.floor-stage { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: clamp(22px, 2.4vw, 30px) 0 0; color: #d9d3e6; font-weight: 600; }
+.floor-foot { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin: clamp(22px, 2.4vw, 30px) 0 0; }
+.floor-stage, .gr-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0; color: #d9d3e6; font-weight: 600; }
+.gr-note strong { font-size: clamp(15px, 1.4vw, 19px); color: var(--paper); }
 .floor-stage strong { font-size: clamp(15px, 1.4vw, 19px); color: var(--paper); }
+
+/* Bar / graph switch: the same panel either way, remembered on this device. */
+.floor-switch { display: flex; margin-left: auto; border: 2px solid var(--paper); }
+.floor-switch button {
+  padding: 3px 11px; border: 0; background: transparent; color: var(--paper); cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.floor-switch button + button { border-left: 2px solid var(--paper); }
+.floor-switch button[aria-pressed="true"] { background: var(--acid); color: #141414; }
+.floor-switch button:hover:not([aria-pressed="true"]) { background: rgba(255, 255, 255, 0.14); }
+.floor-switch button:focus-visible { outline: 3px solid var(--paper); outline-offset: 2px; }
+
+.floor-graph, .gr-note { display: none; }
+.floor[data-view="graph"] .floor-track, .floor[data-view="graph"] .floor-stage { display: none; }
+.floor[data-view="graph"] .floor-graph { display: block; }
+.floor[data-view="graph"] .gr-note { display: flex; }
+
+/* The room's running total over time: a heavy line with a hard offset shadow, a square marker
+   per point, gridlines at round numbers. Dots are HTML so they stay square at any width. */
+.gr-plot { position: relative; height: clamp(150px, 15vw, 210px); }
+.gr-area { position: absolute; inset: 14px 10px 26px 40px; border-left: 2px solid var(--paper); border-bottom: 2px solid var(--paper); }
+.gr-tick { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed rgba(255, 255, 255, 0.22); }
+.gr-tick:first-child { display: none; }
+.gr-tick i { position: absolute; right: 100%; top: 0; transform: translateY(-50%); padding-right: 8px; font-style: normal; font-size: 12px; font-weight: 700; color: #d9d3e6; font-variant-numeric: tabular-nums; }
+.gr-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(3px 3px 0 var(--uv)); }
+.gr-line polyline { fill: none; stroke: var(--acid); stroke-width: 4px; stroke-linejoin: round; stroke-linecap: square; }
+.gr-dot { position: absolute; width: 8px; height: 8px; margin: 0 0 -4px -4px; background: var(--paper); border: 2px solid #141414; box-sizing: border-box; }
+.gr-dot.is-now { width: 14px; height: 14px; margin: 0 0 -7px -7px; background: var(--pink); border: 2px solid var(--paper); box-shadow: 3px 3px 0 var(--uv); }
+.gr-xlab { position: absolute; top: calc(100% + 7px); transform: translateX(-50%); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #d9d3e6; white-space: nowrap; }
+@media (max-width: 600px) { .gr-dot { width: 6px; height: 6px; margin: 0 0 -3px -3px; } .gr-line polyline { stroke-width: 3px; } }
+
 
 /* Lights: four stage beams swinging up from the floor. They fade in with --p and swing faster. */
 .floor-lights { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: calc(0.14 + var(--p) * 0.6); filter: blur(10px); }

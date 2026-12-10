@@ -96,7 +96,9 @@ def _parse_time(value: str | None) -> datetime | None:
 class TrackerClient:
     def __init__(self, base_url: str, room_id: str,
                  http: httpx.AsyncClient | None = None,
-                 clock: Callable[[], float] = time.time):
+                 clock: Callable[[], float] = time.time,
+                 on_state: Callable[[RoomState], None] | None = None):
+        self._on_state = on_state  # called with each fresh state, e.g. to log progress
         self._base = base_url.rstrip("/")
         self._room_id = room_id
         self._http = http or httpx.AsyncClient(timeout=15.0)
@@ -173,7 +175,9 @@ class TrackerClient:
     async def run(self, interval: float = 30.0) -> None:
         while True:
             try:
-                await self.refresh()
+                state = await self.refresh()
+                if self._on_state is not None and not state.stale:
+                    self._on_state(state)
             except asyncio.CancelledError:
                 raise
             except Exception:
