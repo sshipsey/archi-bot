@@ -145,6 +145,21 @@ def format_last_active(last: datetime | None, now: datetime) -> str:
     return "just now"
 
 
+def short_age(seconds: int) -> str:
+    """Seconds as the coarsest whole unit that still reads naturally: 45s, 11m, 2h, 3d."""
+    seconds = max(0, int(seconds))
+    if seconds >= 86400:
+        return f"{seconds // 86400}d"
+    if seconds >= 3600:
+        return f"{seconds // 3600}h"
+    if seconds >= 120:
+        return f"{seconds // 60}m"
+    return f"{seconds}s"
+
+
+OFFLINE_NOTICE_AFTER_SECS = 90   # a reconnect blip isn't worth a banner
+
+
 def build_overview(state: RoomState, location_names_by_game: dict[str, dict[int, str]],
                    manual_games: frozenset[str] | None, now: datetime) -> list[SlotRow]:
     rows = []

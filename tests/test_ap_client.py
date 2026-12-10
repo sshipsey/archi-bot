@@ -170,3 +170,78 @@ async def test_failed_announcement_is_logged_with_the_slot(caplog):
     msgs = [r.getMessage() for r in caplog.records]
     assert any("could not post completed event" in m and "Alice" in m and "Missing Access" in m
                for m in msgs)
+
+
+class ClosableWS(FakeWS):
+    def __init__(self):
+        super().__init__()
+        self.closed = False
+
+    async def close(self):
+        self.closed = True
+
+
+async def test_a_refused_connection_is_retried_not_given_up_on():
+    w = make_watcher()
+    w.ws = ClosableWS()
+    refusal = {"cmd": "ConnectionRefused", "errors": ["InvalidSlot"]}
+    await w._handle(refusal)
+    await w._handle(refusal)                      # the same refusal on the next retry
+    assert not w._stop and w._refused and w.ws.closed
+    posted = [p["message"] for k, p in w.events if k == "status"]
+    assert len(posted) == 1 and "InvalidSlot" in posted[0] and "retrying" in posted[0]
+    await w._handle({"cmd": "ConnectionRefused", "errors": ["InvalidPassword"]})
+    assert len([e for e in w.events if e[0] == "status"]) == 2   # a new reason is worth saying
+    await w._handle(CONNECTED)
+    assert not w._refused and w._last_refusal is None
+
+
+async def test_refusals_keep_backing_off_instead_of_resetting(monkeypatch):
+    w = make_watcher(port_resolver=_resolver)
+
+    async def refused():
+        w._refused = True
+
+    sleeps = []
+
+    async def fake_sleep(delay):
+        sleeps.append(delay)
+        if len(sleeps) >= 6:
+            w._stop = True
+
+    monkeypatch.setattr(w, "_connect_once", refused)
+    monkeypatch.setattr("bot.ap_client.asyncio.sleep", fake_sleep)
+    await w.run()
+    assert sleeps == [5, 10, 20, 40, 60, 60]
+
+
+async def test_port_lookup_failure_falls_back_to_the_last_known_port(monkeypatch):
+    async def resolver():
+        raise OSError("archipelago.gg is down")
+
+    urls = []
+
+    async def fake_connect(url, **kw):
+        urls.append(url)
+        raise OSError("nope")
+
+    monkeypatch.setattr(websockets, "connect", fake_connect)
+    w = make_watcher(port_resolver=resolver)
+    w.port = 38281
+    with pytest.raises(ConnectionError):
+        await w._connect_once()
+    assert urls and all(u.endswith(":38281") for u in urls)
+    fresh = make_watcher(port_resolver=resolver)
+    fresh.port = 0                                # never knew a port: nothing to fall back to
+    with pytest.raises(OSError):
+        await fresh._connect_once()
+
+
+async def test_offline_secs_counts_from_the_drop_and_clears_on_connect(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr("bot.ap_client.time.monotonic", lambda: now[0])
+    w = make_watcher()
+    now[0] = 1090.0
+    assert w.offline_secs == 90                   # never connected yet
+    await w._handle(CONNECTED)
+    assert w.offline_secs is None

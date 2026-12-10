@@ -23,7 +23,7 @@ from bot.config import Config
 from bot.room import RoomHandle
 from bot.discord_members import MembersUnavailable
 from bot.web.groups import Group, GroupStore, groups_from_assignments
-from bot.web.views import (CheckRow, build_chart, RoomProgress, SlotRow, attach_hints, build_checks, build_overview,
+from bot.web.views import (CheckRow, OFFLINE_NOTICE_AFTER_SECS, build_chart, short_age, RoomProgress, SlotRow, attach_hints, build_checks, build_overview,
                            event_title, format_last_active, group_slots, hint_rows, summarize,
                            utcnow)
 
@@ -241,6 +241,7 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
         # Who plays each slot, for the real-life cards and the "last active" line.
         people_by_slot = {r.name: g.people for g in grouped or [] for r in g.rows if g.people}
         summary = summarize(rows, now) if rows is not None else None
+        down = getattr(room.watcher, "offline_secs", None)
         chart = None
         if history is not None and summary is not None:
             chart = build_chart(history.points(state.room_id), summary.done, summary.total,
@@ -251,6 +252,8 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
                     progress=RoomProgress(summary.done, summary.total) if summary else None,
                     manual=[r for r in rows if r.is_manual] if rows is not None else [],
                     age=max(0, int(time.time() - state.updated_at)) if state else None,
+                    age_text=short_age(time.time() - state.updated_at) if state else None,
+                    offline=short_age(down) if down is not None and down >= OFFLINE_NOTICE_AFTER_SECS else None,
                     stale=bool(state and state.stale), last_error=last_error)
 
     @app.get("/", response_class=HTMLResponse, dependencies=[Depends(require_login)])

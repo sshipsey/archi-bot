@@ -338,3 +338,19 @@ def test_header_links_to_the_rooms_sphere_tracker():
     html = make_client(make_room()).get("/").text
     assert 'href="https://archipelago.gg/sphere_tracker/tracker"' in html
     assert 'href="https://archipelago.gg/room/room"' in html
+
+
+def test_stale_age_reads_in_the_coarsest_unit():
+    from bot.web.views import short_age
+    assert [short_age(s) for s in (12, 119, 120, 3599, 7200, 200000)] == ["12s", "119s", "2m", "59m", "2h", "2d"]
+    room = make_room(state=make_state(updated_at=time.time() - 7300))
+    assert "tracker updated 2h ago" in make_client(room).get("/").text
+
+
+def test_site_says_when_the_archipelago_server_is_unreachable():
+    room = make_room()
+    assert "Archipelago server unreachable" not in make_client(room).get("/").text
+    room.watcher.offline_secs = 60
+    assert "Archipelago server unreachable" not in make_client(room).get("/").text   # just a blip
+    room.watcher.offline_secs = 700
+    assert "Archipelago server unreachable for 11m" in make_client(room).get("/").text

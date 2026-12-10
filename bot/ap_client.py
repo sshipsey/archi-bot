@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import ssl
+import time
 import uuid
 from typing import Awaitable, Callable
 
@@ -55,6 +56,9 @@ class APWatcher:
         self._goal_tasks: dict[int, asyncio.Task] = {}
         self._stop = False
         self._connect_announced = False
+        self._refused = False                      # the server refused our last connect
+        self._last_refusal: str | None = None      # so one refusal is posted once, not every retry
+        self._down_since: float | None = time.monotonic()   # None while connected
         self._checksums: dict[str, str] = {}
 
     # ---------------- connection loop ----------------
@@ -66,7 +70,8 @@ class APWatcher:
         while not self._stop:
             try:
                 await self._connect_once()
-                backoff = 5
+                if not self._refused:
+                    backoff = 5   # a refusal isn't a working connection: keep backing off
             except asyncio.CancelledError:
                 raise
             except Exception as e:
@@ -90,6 +95,11 @@ class APWatcher:
         self._connect_listeners.append(cb)
 
     @property
+    def offline_secs(self) -> int | None:
+        """How long we've been without a connection to the game server; None while connected."""
+        return None if self._down_since is None else int(time.monotonic() - self._down_since)
+
+    @property
     def connected(self) -> bool:
         return self.ws is not None and self._is_connected
 
@@ -100,7 +110,13 @@ class APWatcher:
 
     async def _connect_once(self):
         if self.port_resolver is not None:
-            self.port = await self.port_resolver()
+            try:
+                self.port = await self.port_resolver()
+            except Exception as e:
+                if not self.port:
+                    raise
+                # archipelago.gg's API being down doesn't mean the game server is
+                log.warning("could not look up the room's port (%s); trying %s again", e, self.port)
         last_err = None
         for scheme in ("wss", "ws"):
             try:
@@ -121,6 +137,8 @@ class APWatcher:
                     await self._handle(pkt)
         finally:
             self._is_connected = False
+            if self._down_since is None:
+                self._down_since = time.monotonic()
             ws, self.ws = self.ws, None
             await ws.close()
 
@@ -140,6 +158,9 @@ class APWatcher:
         elif cmd == "Connected":
             self.own_slot = pkt.get("slot")
             self._is_connected = True
+            self._down_since = None
+            self._refused = False
+            self._last_refusal = None
             for p in pkt.get("players", []):
                 self.players[p["slot"]] = p.get("alias") or p.get("name")
             for slot_str, info in pkt.get("slot_info", {}).items():
@@ -153,9 +174,15 @@ class APWatcher:
                 self._connect_announced = True
                 await self._emit("status", {"message": f"Connected to {self.host}:{self.port} as {self.slot} — watching all slots <a:ravecat:1456792211021893746>"})
         elif cmd == "ConnectionRefused":
+            # Don't give up for good: a room that is restarting can refuse for a moment. Say so
+            # once per reason, then hang up and let the backoff loop try again.
             errs = ", ".join(pkt.get("errors", ["unknown"]))
-            await self._emit("status", {"message": f"Connection refused: {errs}"})
-            self._stop = True
+            self._refused = True
+            if errs != self._last_refusal:
+                self._last_refusal = errs
+                await self._emit("status", {"message": f"Connection refused: {errs}. Still retrying."})
+            if self.ws is not None:
+                await self.ws.close()
         elif cmd == "RoomUpdate":
             for p in pkt.get("players", []):
                 self.players[p["slot"]] = p.get("alias") or p.get("name")
