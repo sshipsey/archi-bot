@@ -27,11 +27,21 @@ RELEASE_QUIET_SECS = 3.0    # flush a release after this long with no new items
 GOAL_WAIT_SECS = 90.0       # goal without release -> post text-only after this
 MAX_BACKOFF_SECS = 300      # reconnect backoff cap (host and port mode)
 ROOM_LINK_MAX_BACKOFF_SECS = 60  # reconnect backoff cap with a room link
+OFFLINE_POST_AFTER_SECS = 600    # tell the channel once we've been cut off this long
 
 # Event callback signature: (kind, payload dict)
 #   kind = "status"    payload: {"message": str}
 #   kind = "completed" payload: {"slot_name", "count", "image": bytes|None, "goaled": bool}
 EventCB = Callable[[str, dict], Awaitable[None]]
+
+
+def _span(seconds: int) -> str:
+    """10m, 59m, 2h, 2h 5m."""
+    minutes = max(1, seconds // 60)
+    if minutes < 60:
+        return f"{minutes}m"
+    hours, rest = divmod(minutes, 60)
+    return f"{hours}h {rest}m" if rest else f"{hours}h"
 
 
 class APWatcher:
@@ -58,6 +68,7 @@ class APWatcher:
         self._connect_announced = False
         self._refused = False                      # the server refused our last connect
         self._last_refusal: str | None = None      # so one refusal is posted once, not every retry
+        self._offline_posted = False               # the channel has been told we're cut off
         self._down_since: float | None = time.monotonic()   # None while connected
         self._checksums: dict[str, str] = {}
 
@@ -78,8 +89,19 @@ class APWatcher:
                 log.warning("connection lost (%s:%s): %s", self.host, self.port, e)
             if self._stop:
                 break
+            await self._maybe_post_offline()
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, max_backoff)
+
+    async def _maybe_post_offline(self) -> None:
+        """Once, after a long enough silence, so the channel knows the bot isn't just broken."""
+        down = self.offline_secs
+        if down is None or self._offline_posted or down < OFFLINE_POST_AFTER_SECS:
+            return
+        self._offline_posted = True
+        await self._emit("status", {"message": (
+            f"⚠️ Lost contact with the Archipelago server {_span(down)} ago. "
+            "Still trying, and I'll say when it's back.")})
 
     def stop(self):
         self._stop = True
@@ -158,7 +180,11 @@ class APWatcher:
         elif cmd == "Connected":
             self.own_slot = pkt.get("slot")
             self._is_connected = True
-            self._down_since = None
+            was_down, self._down_since = self.offline_secs, None
+            if self._offline_posted:
+                self._offline_posted = False
+                await self._emit("status", {"message": (
+                    f"✅ Back in touch with the Archipelago server after {_span(was_down or 0)}.")})
             self._refused = False
             self._last_refusal = None
             for p in pkt.get("players", []):
