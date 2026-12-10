@@ -33,13 +33,13 @@ typography:
     lineHeight: 1
     letterSpacing: "-0.01em"
   body:
-    fontFamily: "Segoe UI, system-ui, -apple-system, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontFamily: "DM Sans, Segoe UI, system-ui, -apple-system, Roboto, Helvetica Neue, Arial, sans-serif"
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.45
     fontFeature: "tnum"
   label:
-    fontFamily: "Segoe UI, system-ui, -apple-system, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontFamily: "DM Sans, Segoe UI, system-ui, -apple-system, Roboto, Helvetica Neue, Arial, sans-serif"
     fontSize: "12px"
     fontWeight: 700
     letterSpacing: "0.04em"
@@ -175,7 +175,7 @@ Flyer brights (UV, acid, pink) over ink and white, with purple-tinted greys for 
 ## Typography
 
 **Display Font:** Unbounded 800, self-hosted woff2 (latin and latin-ext subsets), with Archivo Black and sans-serif as fallbacks
-**Body Font:** Segoe UI, falling back through system-ui, -apple-system, Roboto, Helvetica Neue, Arial
+**Body Font:** DM Sans (self-hosted, variable 400-700, Latin and Latin-ext), falling back through Segoe UI, system-ui, -apple-system, Roboto, Helvetica Neue, Arial
 
 **Character:** A wide, heavy, uppercase display face bills names and numbers like a flyer line-up; a plain system sans with tabular figures keeps rows easy to scan and compare.
 
