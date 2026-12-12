@@ -184,7 +184,7 @@
         });
       }
       // "This is me": the visitor's group, remembered on this device only, moves to the top
-      // of the list (its hints open on first load). Re-applied after every refresh.
+      // of the list. Re-applied after every refresh. Hints start closed on every page load.
       var ME_KEY = "ship-archi:me";
       function getMe() { try { return localStorage.getItem(ME_KEY); } catch (e) { return null; } }
       function setMe(name) {
@@ -253,7 +253,7 @@
       });
       applyFloorView();
       body.addEventListener("htmx:afterSwap", applyFloorView);
-      applyMe(true);
+      applyMe(false);
       body.addEventListener("htmx:afterSwap", function () { applyMe(false); });
       body.addEventListener("htmx:afterSettle", function () { applyFilter(); syncToggles(); restoreHints(); });
     })();

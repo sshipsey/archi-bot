@@ -183,6 +183,9 @@ input, button { font: inherit; color: inherit; }
 .stat-num { font-size: clamp(30px, 3vw, 44px); white-space: nowrap; }
 .stat-of { font-size: 0.55em; }
 .stat-label { font-weight: 600; color: var(--ink); }
+/* The 30s refresh swaps in a new #live above the old one. Without this the browser anchors to
+   whatever the visitor last clicked inside it and follows it a page down, to the bottom. */
+#live { overflow-anchor: none; }
 .pulse { display: flex; flex-direction: column; gap: 2px; margin-left: auto; text-align: right; font-weight: 600; }
 .pulse strong { font-size: 17px; }
 .pulse .updated { margin-top: 8px; font-weight: 400; font-size: 13px; color: #333a10; }
