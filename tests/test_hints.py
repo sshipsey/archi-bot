@@ -71,3 +71,14 @@ def test_blockers_use_the_slot_name_for_everyone_else():
     hero, rest = groups
     assert rest.name == "Everyone else"
     assert [b.label for b in hero.hints.blockers] == ["Frank_IRL"]
+
+
+def test_group_percentage_rounds_down():
+    from bot.web.views import PlayerGroup, SlotRow
+
+    def row(done, total):
+        return SlotRow(1, "a", "g", done, total, 0, "playing", "", False, None)
+
+    assert PlayerGroup("x", [row(999, 1000)]).pct == 99
+    assert PlayerGroup("x", [row(1, 4), row(3, 4)]).pct == 50
+    assert PlayerGroup("x", []).pct == 0
