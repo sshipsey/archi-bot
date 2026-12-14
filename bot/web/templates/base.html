@@ -232,6 +232,7 @@
         floor.getAnimations({ subtree: true }).forEach(function (a) { a.startTime = 0; });
       }
       syncFloor();
+      body.addEventListener("htmx:afterSwap", syncFloor);
       body.addEventListener("htmx:afterSettle", syncFloor);
       // Bar or graph, remembered on this device. The panel is redrawn every 30s, so the choice
       // is put back after each redraw.
@@ -258,7 +259,12 @@
       body.addEventListener("htmx:afterSwap", applyFloorView);
       applyMe(false);
       body.addEventListener("htmx:afterSwap", function () { applyMe(false); });
-      body.addEventListener("htmx:afterSettle", function () { applyFilter(); syncToggles(); restoreHints(); });
+      // Put the visitor's state back twice: on afterSwap, before the redrawn table is painted
+      // (settle comes long enough later to show hints shut and the search undone), and again on
+      // afterSettle, because htmx rewrites class attributes then.
+      function restoreView() { applyFilter(); syncToggles(); restoreHints(); }
+      body.addEventListener("htmx:afterSwap", restoreView);
+      body.addEventListener("htmx:afterSettle", restoreView);
     })();
   </script>
 </body>
