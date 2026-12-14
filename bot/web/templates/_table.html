@@ -140,6 +140,7 @@
       <span class="display">{{ g.name }}</span>
       {{ avatars(g.people, "people-md", names=True) }}
       <span class="group-meta">{{ g.rows|length }} slot{{ "s" if g.rows|length != 1 }} · {{ "{:,}".format(g.done) }} / {{ "{:,}".format(g.total) }} checks{% if g.goals %} · {{ g.goals }} goal{{ "s" if g.goals != 1 }}{% endif %}</span>
+      <span class="group-progress"><span class="group-bar" aria-hidden="true"><span class="fill" style="width: {{ g.pct }}%"></span></span><span class="group-pct">{{ g.pct }}%<span class="visually-hidden"> complete</span></span></span>
       {% if g.name != "Everyone else" %}<button type="button" class="pin-me" aria-pressed="false" title="Keep this group at the top on this device">This is me</button>{% endif %}
     </h3>
   {% else %}
@@ -191,7 +192,7 @@
           <td class="c-checks">
             {%- set earned = ((r.done * 100 / r.total) // 8)|int if r.total else 0 %}
             <span class="bar" aria-hidden="true" title="{{ [earned, 12]|min }} of 12 hints earned"><span class="fill" style="width: {{ [r.done * 100 / (r.total * 96 / 100), 100]|min if r.total else 0 }}%"></span></span>
-            <span class="count">{{ r.done }}/{{ r.total }}</span>
+            <span class="count">{{ r.done }}/{{ r.total }}</span><span class="pct">{{ r.pct }}%</span>
           </td>
           <td class="c-status">{% if r.status == "goal" %}<span class="chip-goal">{{ ravecat("cat-goal") }}Goal</span>{% else %}<span class="status status-{{ r.status|replace(' ', '-') }}">{{ r.status }}</span>{% endif %}</td>
           <td class="c-seen">{{ r.last_active }}</td>

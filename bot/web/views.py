@@ -92,6 +92,11 @@ class PlayerGroup:
         return sum(r.total for r in self.rows)
 
     @property
+    def pct(self) -> int:
+        """Rounded down, so a group only reads 100% once every check is sent."""
+        return self.done * 100 // self.total if self.total else 0
+
+    @property
     def goals(self) -> int:
         return sum(r.status == "goal" for r in self.rows)
 

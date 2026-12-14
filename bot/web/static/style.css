@@ -315,6 +315,12 @@ tbody tr:hover td { background: var(--wash); }
        mask: linear-gradient(to right, #000 calc(100% - 2px), transparent 0) 0 0 / calc(100% / 12) 100% repeat-x; }
 .bar .fill { display: block; height: 100%; background: var(--uv); }
 .is-goal .bar .fill { background: var(--ink); }
+.pct { display: inline-block; min-width: 4ch; margin-left: 8px; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* A group's share of its checks: one unbroken bar, unlike the slots' hint segments. */
+.group-progress { display: inline-flex; align-items: center; gap: 8px; align-self: center; }
+.group-bar { display: block; width: 120px; height: 8px; background: var(--track); }
+.group-bar .fill { display: block; height: 100%; background: var(--uv); }
+.group-pct { font-weight: 800; font-variant-numeric: tabular-nums; }
 .chip-goal { padding: 2px 9px; background: var(--acid); border: 1px solid var(--ink); font-weight: 800; text-transform: uppercase; font-size: 12px; letter-spacing: 0.04em; }
 .status-idle, .status-not-started { color: var(--ink-3); }
 .group:last-of-type { padding-bottom: 48px; }
@@ -359,6 +365,7 @@ tbody tr:hover td { background: var(--wash); }
   .c-game, .c-status, .c-seen { display: none; }
   .c-slot { width: auto; }
   .c-checks { width: 96px; text-align: right; }
+  .pct { min-width: 0; margin-left: 6px; }
   .bar { display: block; width: 100%; margin: 0 0 4px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1px), transparent 0); mask-image: linear-gradient(to right, #000 calc(100% - 1px), transparent 0); }
   .slot-meta { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--ink-3); }
   .is-goal .slot-meta::before { content: "Goal reached · "; color: var(--ink); font-weight: 700; }
