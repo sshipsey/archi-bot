@@ -178,11 +178,15 @@
   {% endif %}
     <table>
       <thead>
-        <tr><th scope="col">Slot</th><th scope="col">Game</th><th scope="col">Checks</th><th scope="col">Status</th><th scope="col">Last seen</th></tr>
+        <tr>
+          {%- for key, label in (("name", "Slot"), ("game", "Game"), ("checks", "Checks"), ("status", "Status"), ("seen", "Last seen")) %}
+          <th scope="col"><button type="button" class="sort" data-sort="{{ key }}" title="Sort by {{ label|lower }}">{{ label }}</button></th>
+          {%- endfor %}
+        </tr>
       </thead>
       <tbody>
       {% for r in g.rows %}
-        <tr data-find="{{ (r.name ~ ' ' ~ r.game)|lower }}"{% if r.status == "goal" %} class="is-goal"{% endif %}>
+        <tr data-find="{{ (r.name ~ ' ' ~ r.game)|lower }}" data-name="{{ r.name|lower }}" data-game="{{ r.game|lower }}" data-checks="{{ '%.4f'|format(r.done / r.total if r.total else 0) }}" data-status="{{ r.status }}" data-seen="{{ r.last_activity.timestamp()|int if r.last_activity else 0 }}"{% if r.status == "goal" %} class="is-goal"{% endif %}>
           <td class="c-slot">
             {% if tracker_base %}<a class="slot-name" href="{{ tracker_base }}{{ r.slot }}" target="_blank" rel="noopener" title="{{ r.name }}'s tracker on archipelago.gg (opens in a new tab)">{{ r.name }}</a>{% else %}<span class="slot-name">{{ r.name }}</span>{% endif %}
             {% if r.is_manual %}<a class="badge" href="#irl-{{ r.slot }}" title="Real-life goals: send these checks from Real-life checks at the top">manual</a>{% endif %}

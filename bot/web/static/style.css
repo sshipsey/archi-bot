@@ -294,6 +294,12 @@ th {
   font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
   color: var(--ink-3); border-bottom: 2px solid var(--ink);
 }
+/* Column headers sort their group's table; the arrow marks the active column and direction. */
+th .sort { padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+th .sort:hover, th[aria-sort="ascending"] .sort, th[aria-sort="descending"] .sort { color: var(--ink); }
+th .sort:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+th[aria-sort="ascending"] .sort::after { content: " \25B2"; font-size: 9px; }
+th[aria-sort="descending"] .sort::after { content: " \25BC"; font-size: 9px; }
 td { height: 42px; padding: 6px 10px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
 tbody tr:hover td { background: var(--wash); }
 .c-slot { width: 22%; font-weight: 600; }
