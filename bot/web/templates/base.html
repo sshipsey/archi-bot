@@ -169,6 +169,42 @@
         if (none) none.hidden = shown !== 0 || !q;
       }
       if (filter) filter.addEventListener("input", applyFilter);
+      // Sort every group's table by a clicked column header, remembered on this device. Text
+      // columns start A to Z; checks and last seen start with the most. A second click flips it.
+      var SORT_KEY = "ship-archi:table-sort";
+      var SORTS = { name: "text", game: "text", status: "text", checks: "num", seen: "num" };
+      var tableSort = null;
+      try {
+        var saved = JSON.parse(localStorage.getItem(SORT_KEY));
+        if (saved && SORTS[saved.col] && (saved.dir === 1 || saved.dir === -1)) tableSort = saved;
+      } catch (e) {}
+      function applySort() {
+        document.querySelectorAll("th > button.sort").forEach(function (b) {
+          var on = tableSort && b.dataset.sort === tableSort.col;
+          b.parentNode.setAttribute("aria-sort", on ? (tableSort.dir === 1 ? "ascending" : "descending") : "none");
+        });
+        if (!tableSort) return;
+        var col = tableSort.col, dir = tableSort.dir, num = SORTS[col] === "num";
+        document.querySelectorAll(".group tbody").forEach(function (tbody) {
+          var rows = Array.prototype.slice.call(tbody.rows);
+          rows.sort(function (a, b) {
+            var x = a.dataset[col], y = b.dataset[col];
+            var c = num ? Number(x) - Number(y) : x.localeCompare(y);
+            return c * dir || a.dataset.name.localeCompare(b.dataset.name);
+          });
+          rows.forEach(function (tr) { tbody.appendChild(tr); });
+        });
+      }
+      body.addEventListener("click", function (evt) {
+        var b = evt.target.closest && evt.target.closest("th > button.sort");
+        if (!b) return;
+        var col = b.dataset.sort;
+        tableSort = tableSort && tableSort.col === col
+          ? { col: col, dir: -tableSort.dir }
+          : { col: col, dir: SORTS[col] === "num" ? -1 : 1 };
+        try { localStorage.setItem(SORT_KEY, JSON.stringify(tableSort)); } catch (e) {}
+        applySort();
+      });
       // Hint panels are re-rendered every 30s; keep the ones the visitor opened open.
       var openHints = {};
       document.addEventListener("toggle", function (evt) {
@@ -257,12 +293,13 @@
       });
       applyFloorView();
       body.addEventListener("htmx:afterSwap", applyFloorView);
+      applySort();
       applyMe(false);
       body.addEventListener("htmx:afterSwap", function () { applyMe(false); });
       // Put the visitor's state back twice: on afterSwap, before the redrawn table is painted
       // (settle comes long enough later to show hints shut and the search undone), and again on
       // afterSettle, because htmx rewrites class attributes then.
-      function restoreView() { applyFilter(); syncToggles(); restoreHints(); }
+      function restoreView() { applySort(); applyFilter(); syncToggles(); restoreHints(); }
       body.addEventListener("htmx:afterSwap", restoreView);
       body.addEventListener("htmx:afterSettle", restoreView);
     })();
