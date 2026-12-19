@@ -218,3 +218,28 @@ async def test_concurrent_release_same_location_sends_once():
     assert sorted(results, key=lambda r: not r.ok) == [
         SENT_SQUAT, ReleaseResult(False, "335x1 Squat is already checked for Ship_IRL.")]
     assert sum(text.startswith("!admin /send_location") for text in w.said) == 1
+
+
+async def test_release_slot_sends_one_release_for_that_slot_and_logs_out():
+    w, t, s = setup()
+    res = await s.release_slot(2)
+    assert w.said == ["!admin login pw", "!admin /release Frank_IRL", "!admin logout"]
+    assert res == ReleaseResult(True, "Released everything left in Frank_IRL.")
+    assert s.last_error is None
+
+
+async def test_release_slot_failures_send_nothing():
+    w, t, s = setup(server=FakeServer(password="other"))
+    assert not (await s.release_slot(2)).ok and w.said == ["!admin login pw"]
+    w, t, s = setup()
+    assert (await s.release_slot(99)).message == "Unknown slot 99."
+    w.connected = False
+    assert (await s.release_slot(2)).message == "Bot is not connected to the room."
+    assert w.said == []
+
+
+async def test_release_slot_will_not_run_while_a_human_is_admin():
+    w, t, s = setup()
+    s.human_admin = ("Steve", T_1402)
+    res = await s.release_slot(2)
+    assert not res.ok and "Steve is logged in as admin" in res.message and w.said == []

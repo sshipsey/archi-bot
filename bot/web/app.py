@@ -20,6 +20,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from bot.admin import (ADMIN_DISABLED, NO_PASSWORD as NO_SERVER_PASSWORD, PASSWORD_REJECTED,
                        ReleaseResult)
 from bot.config import Config
+from bot.goal import GoalResult, NOT_CONNECTED as GOAL_NOT_CONNECTED
 from bot.room import RoomHandle
 from bot.discord_members import MembersUnavailable
 from bot.web.groups import Group, GroupStore, groups_from_assignments
@@ -337,6 +338,32 @@ def create_app(cfg: Config, get_room: Callable[[], RoomHandle | None],
                       message=result.message if result.ok else None,
                       error=None if result.ok else for_players(result.message),
                       disabled_reason=None)
+
+    @app.post("/admin/goal", response_class=HTMLResponse, dependencies=[Depends(require_admin)])
+    async def admin_goal(request: Request, slot_id: int = Form(...)):
+        host = request.client.host if request.client else "unknown"
+        # Logged before it happens, so the audit trail survives anything that follows.
+        log.info("goal requested ip=%s slot=%s", host, slot_id)
+        room = tracker_room()
+        try:
+            if room is None or room.goal is None:
+                result = GoalResult(False, GOAL_NOT_CONNECTED)
+            else:
+                # Shielded: a client disconnect mustn't cancel the goal halfway.
+                result = await asyncio.shield(room.goal.finish_slot(slot_id))
+        except Exception:
+            log.exception("marking goal for slot %s failed unexpectedly", slot_id)
+            result = GoalResult(False, "Something went wrong. Check the room before trying again: items may already have been released.")
+        log.info("goal ip=%s slot=%s ok=%s", host, slot_id, result.ok)
+        state = room.tracker.state if room else None
+        slot = state.slots.get(slot_id) if state else None
+        view = SimpleNamespace(slot=slot_id, name=slot.name if slot else f"slot {slot_id}",
+                               game=slot.game if slot else "", done=len(slot.checked) if slot else 0,
+                               total=slot.total if slot else 0,
+                               remaining=slot.total - len(slot.checked) if slot else 0)
+        reached = result.ok or (slot is not None and slot.status == 30)
+        return render(request, "_goal_row.html", slot=view, reached=reached,
+                      error=None if reached else result.message)
 
     async def admin_page(request: Request, status_code: int = 200, **context) -> HTMLResponse:
         room = tracker_room()

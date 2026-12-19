@@ -186,17 +186,23 @@ class AdminSender:
                                     slot_id, location_id)
             except ReleaseRefused as e:
                 return ReleaseResult(False, e.message)
-            if self.human_admin is not None:
-                name, since = self.human_admin
-                return ReleaseResult(
-                    False, f"{name} is logged in as admin (since {self._format_since(since)}). "
-                           "Ask them to run `!admin logout`.")
+            busy = self._human_admin_refusal()
+            if busy:
+                return ReleaseResult(False, busy)
+
+            def confirms(pkt: dict) -> bool:
+                if pkt.get("type") == "ItemSend":
+                    item = pkt.get("item") or {}
+                    return item.get("player") == slot_id and item.get("location") == location_id
+                return _is_result(pkt)
+
             try:
                 if not self._password:
                     raise _Failed(NO_PASSWORD)
                 self._in_release = True
                 try:
-                    await self._send_and_confirm(plan, slot_id, location_id)
+                    await self._send_and_confirm(plan.command, confirms, lambda pkt: pkt.get("type") == "ItemSend")
+                    self._tracker.mark_released(slot_id, location_id)
                 finally:
                     self._in_release = False
             except _Failed as e:
@@ -207,13 +213,60 @@ class AdminSender:
             log.info("released location %s for %s", location_id, plan.player_name)
             return ReleaseResult(True, f"Sent {plan.location_name} for {plan.player_name}.")
 
+    async def release_slot(self, slot_id: int) -> ReleaseResult:
+        """Send out every remaining item in a slot's world (`!admin /release <name>`)."""
+        async with self._lock:
+            if not self._watcher.connected:
+                return ReleaseResult(False, NOT_CONNECTED)
+            state = self._tracker.state
+            if state is None:
+                return ReleaseResult(False, TRACKER_NOT_LOADED)
+            slot = state.slots.get(slot_id)
+            if slot is None:
+                return ReleaseResult(False, f"Unknown slot {slot_id}.")
+            if _BAD_NAME_RE.search(slot.name):
+                return ReleaseResult(
+                    False, f"Can't release for {slot.name}: player name contains spaces or quotes.")
+            busy = self._human_admin_refusal()
+            if busy:
+                return ReleaseResult(False, busy)
+
+            def confirms(pkt: dict) -> bool:
+                return (pkt.get("type") == "Release" and pkt.get("slot") == slot_id) or _is_result(pkt)
+
+            try:
+                if not self._password:
+                    raise _Failed(NO_PASSWORD)
+                self._in_release = True
+                try:
+                    await self._send_and_confirm(f"/release {slot.name}", confirms,
+                                                 lambda pkt: pkt.get("type") == "Release")
+                finally:
+                    self._in_release = False
+            except _Failed as e:
+                self.last_error = (e.message, self._clock())
+                log.warning("release of all of slot %s failed: %s", slot_id, e.message)
+                return ReleaseResult(False, e.message)
+            self.last_error = None
+            log.info("released everything left in %s", slot.name)
+            return ReleaseResult(True, f"Released everything left in {slot.name}.")
+
+    def _human_admin_refusal(self) -> str | None:
+        if self.human_admin is None:
+            return None
+        name, since = self.human_admin
+        return (f"{name} is logged in as admin (since {self._format_since(since)}). "
+                "Ask them to run `!admin logout`.")
+
     def _format_since(self, since: float) -> str:
         """HH:MM for a time today (local), else YYYY-MM-DD HH:MM."""
         then = time.localtime(since)
         same_day = time.strftime("%Y-%m-%d", then) == time.strftime("%Y-%m-%d", time.localtime(self._clock()))
         return time.strftime("%H:%M" if same_day else "%Y-%m-%d %H:%M", then)
 
-    async def _send_and_confirm(self, plan: ReleasePlan, slot_id: int, location_id: int) -> None:
+    async def _send_and_confirm(self, command: str, confirms: Callable[[dict], bool],
+                                succeeded: Callable[[dict], bool]) -> None:
+        """Log in, run one admin `command`, wait for `confirms`, and always log out."""
         try:
             reply = await self._request(f"!admin login {self._password}", self._login_reply, self._reply_timeout)
         except _TimedOut:
@@ -225,17 +278,10 @@ class AdminSender:
         if "Remote administration is disabled" in text:
             raise _Failed(ADMIN_DISABLED)
         try:
-            def confirms(pkt: dict) -> bool:
-                if pkt.get("type") == "ItemSend":
-                    item = pkt.get("item") or {}
-                    return item.get("player") == slot_id and item.get("location") == location_id
-                return _is_result(pkt)
-
-            reply = await self._request("!admin " + plan.command, confirms, self._confirm_timeout)
-            if reply.get("type") != "ItemSend":
+            reply = await self._request("!admin " + command, confirms, self._confirm_timeout)
+            if not succeeded(reply):
                 text = _text(reply)
                 raise _Failed(SESSION_TAKEN if "You must first login" in text else text)
-            self._tracker.mark_released(slot_id, location_id)
         finally:
             await self._logout()
 
