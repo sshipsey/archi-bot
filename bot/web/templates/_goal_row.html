@@ -1,0 +1,16 @@
+<tr id="goal-{{ slot.slot }}">
+  <td class="c-slot">{{ slot.name }}</td>
+  <td class="c-game">{{ slot.game }}</td>
+  <td class="c-checks">{{ slot.done }}/{{ slot.total }}</td>
+  <td class="c-goal">
+    {%- if reached %}<span class="chip-goal">Goal</span>
+    {%- else %}
+    <button type="button" class="mark-goal btn-line"
+            hx-post="/admin/goal" hx-vals='{{ {"slot_id": slot.slot}|tojson }}'
+            hx-target="closest tr" hx-swap="outerHTML" hx-disabled-elt="this"
+            data-check="{{ 'Release all and goal reached' if slot.total > slot.done else 'Goal reached' }}" data-slot="{{ slot.name }}"{% if slot.total > slot.done %} data-release="{{ slot.name }} still has {{ slot.total - slot.done }} unchecked location{{ "s" if slot.total - slot.done != 1 }}. Their items go out to the players waiting on them first."{% endif %} aria-label="Mark {{ slot.name }} as goal reached"
+            hx-confirm="{% if slot.total > slot.done %}Release everything left in {{ slot.name }} and mark it as goal reached?{% else %}Mark {{ slot.name }} as goal reached?{% endif %} This can't be undone.">{{ "Release &amp; mark goal"|safe if slot.total > slot.done else "Mark goal" }}<span class="spinner htmx-indicator" aria-hidden="true"></span><span class="visually-hidden htmx-indicator"> (working…)</span></button>
+    {%- endif %}
+    {%- if error %} <span class="error" role="alert">Not finished: {{ error }}</span>{% endif %}
+  </td>
+</tr>

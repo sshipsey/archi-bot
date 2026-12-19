@@ -14,7 +14,7 @@
 </header>
 <main class="admin">
   <h1 class="display">Player groups</h1>
-  <p class="admin-lede">Type who plays each slot. Slots with the same player are grouped together on the room page; leave a slot blank to put it under Everyone else. With no players set, the room page shows one plain list. <a href="#discord">Link groups to Discord members</a> below the table.</p>
+  <p class="admin-lede">Type who plays each slot. Slots with the same player are grouped together on the room page; leave a slot blank to put it under Everyone else. With no players set, the room page shows one plain list. <a href="#discord">Link groups to Discord members</a> and <a href="#goal">finish slots</a> below the table.</p>
   {% if saved %}<p class="saved" role="status">Saved. The room page picks this up on its next refresh.</p>{% endif %}
 
   {% if note %}
@@ -87,6 +87,24 @@
         <span class="muted">Adds one person per group per save; save again to add more.</span>
       </div>
     </form>
+    {% endif %}
+  </section>
+
+  <section id="goal" class="goal-admin" aria-labelledby="goal-title">
+    <h2 id="goal-title" class="display">Finish a slot</h2>
+    <p class="admin-lede">For a slot that finishes outside its game, such as a real-life list or a world you released: finish it here. The button sends out every item still in its world to the players waiting on them, then marks the slot goal reached on the tracker and the room page. Slots with nothing left just get the goal. Neither step can be undone.</p>
+    {% set unfinished = rows|rejectattr("status", "equalto", "goal")|list %}
+    {% if not unfinished %}
+    <p class="empty">Every slot has reached its goal.</p>
+    {% else %}
+    <table class="groups-table goal-table">
+      <thead>
+        <tr><th scope="col">Slot</th><th scope="col">Game</th><th scope="col">Checks</th><th scope="col">Goal</th></tr>
+      </thead>
+      <tbody>
+      {% for slot in unfinished %}{% set reached = False %}{% set error = None %}{% include "_goal_row.html" %}{% endfor %}
+      </tbody>
+    </table>
     {% endif %}
   </section>
   {% endif %}

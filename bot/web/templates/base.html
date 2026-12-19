@@ -31,10 +31,11 @@
     <form method="dialog">
       <h2 id="confirm-title" class="display">Send this check?</h2>
       <p class="confirm-what"><strong id="confirm-check"></strong> for <span id="confirm-slot"></span></p>
+      <p id="confirm-warn" class="confirm-warn" role="alert" hidden></p>
       <p id="confirm-body">Its item goes to another player right away. This can't be undone.</p>
       <div class="confirm-actions">
         <button value="cancel" class="btn-ghost" autofocus>Not yet</button>
-        <button value="send" class="btn-go">Send it</button>
+        <button id="confirm-go" value="send" class="btn-go">Send it</button>
       </div>
     </form>
   </dialog>
@@ -64,12 +65,23 @@
       var dialog = document.getElementById("confirm");
       body.addEventListener("htmx:confirm", function (evt) {
         var btn = evt.detail.elt;
-        if (!btn.matches || !btn.matches("button.release")) return;
+        if (!btn.matches || !btn.matches("button.release, button.mark-goal")) return;
         evt.preventDefault();
         if (!dialog || typeof dialog.showModal !== "function") {
           if (window.confirm(evt.detail.question)) evt.detail.issueRequest(true);
           return;
         }
+        var goal = btn.matches("button.mark-goal");
+        var release = goal && !!btn.dataset.release;
+        document.getElementById("confirm-title").textContent = goal
+          ? (release ? "Release everything and mark goal?" : "Mark this slot as goal reached?") : "Send this check?";
+        document.getElementById("confirm-body").textContent = goal
+          ? (release ? "Then it shows as goal reached on the tracker and the room page. " : "It shows as complete on the tracker and the room page. ") + "This can't be undone."
+          : "Its item goes to another player right away. This can't be undone.";
+        var warn = document.getElementById("confirm-warn");
+        warn.textContent = btn.dataset.release || "";
+        warn.hidden = !btn.dataset.release;
+        document.getElementById("confirm-go").textContent = goal ? (release ? "Release & mark goal" : "Mark goal") : "Send it";
         document.getElementById("confirm-check").textContent = btn.dataset.check;
         document.getElementById("confirm-slot").textContent = btn.dataset.slot;
         dialog.returnValue = "";

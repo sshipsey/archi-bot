@@ -105,6 +105,16 @@ class FakeServer:
                 out.append(print_json(
                     "ItemSend", "item sent", receiving=2,
                     item={"item": 77, "location": int(m.group(2)), "player": slot, "flags": 1}))
+        m = re.fullmatch(r"!admin /release (\S+)", text)
+        if m:
+            if not self.logged_in:
+                out.append(print_json("CommandResult", NOT_LOGGED_IN))
+            else:
+                slot = next((s for s, n in w.players.items() if n == m.group(1)), None)
+                if slot is None:
+                    out.append(print_json("AdminCommandResult", f"Could not find player {m.group(1)} to release"))
+                else:
+                    out.append(print_json("Release", "released all remaining items", slot=slot, team=0))
         elif text == "!admin logout":
             if self.logged_in:
                 self.logged_in = False
@@ -118,6 +128,10 @@ class FakeTracker:
     def __init__(self, state: RoomState | None):
         self.state = state
         self.released: list[tuple[int, int]] = []
+
+    def mark_goal(self, slot: int) -> None:
+        if self.state is not None and slot in self.state.slots:
+            self.state.slots[slot].status = 30
 
     def mark_released(self, slot: int, location_id: int) -> None:
         self.released.append((slot, location_id))

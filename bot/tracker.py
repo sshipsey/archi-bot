@@ -125,6 +125,10 @@ class TrackerClient:
         if self.state is not None and slot in self.state.slots:
             self.state.slots[slot].checked.add(location_id)
 
+    def mark_goal(self, slot: int) -> None:
+        if self.state is not None and slot in self.state.slots:
+            self.state.slots[slot].status = 30
+
     async def refresh(self) -> RoomState:
         try:
             self.state = await self._fetch()

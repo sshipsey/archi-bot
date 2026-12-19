@@ -22,6 +22,7 @@ from discord import app_commands
 from .admin import AdminSender
 from .ap_client import APWatcher
 from .config import Config, load_config
+from .goal import GoalMarker
 from .room import RoomHandle, select_web_room
 from .tracker import TrackerClient, parse_room_link
 from .web.app import create_app
@@ -106,7 +107,7 @@ def start_room(channel_id: int, cfg: dict, conf: Config) -> RoomHandle:
                             port_resolver=tracker.current_port)
         admin = AdminSender(watcher, tracker, conf.ap_server_password, conf.manual_games)
         tasks = [asyncio.create_task(watcher.run()), asyncio.create_task(tracker.run())]
-        handle = RoomHandle(channel_id, watcher, tracker, admin, tasks)
+        handle = RoomHandle(channel_id, watcher, tracker, admin, tasks, GoalMarker(watcher, tracker, admin))
     else:
         watcher = APWatcher(cfg["server"], cfg["port"], cfg["slot"], cfg.get("password"), on_event)
         handle = RoomHandle(channel_id, watcher, None, None, [asyncio.create_task(watcher.run())])
